@@ -12,7 +12,6 @@ import 'models/saved_link.dart';
 import 'pages/browser_page.dart';
 import 'services/secure_credential_store.dart';
 import 'utils/url_tools.dart';
-import 'widgets/link_info_dialog.dart';
 
 void main() => runApp(const LinkHubApp());
 
@@ -386,18 +385,6 @@ class _HomePageState extends State<HomePage> {
       if (index != -1) links[index] = item.copyWith(accent: accent);
     });
     await _save();
-  }
-
-  Future<void> _showInfo(SavedLink item) async {
-    final credentials = await credentialStore.read(item.id);
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => LinkInfoDialog(
-        link: item,
-        credentials: credentials,
-      ),
-    );
   }
 
   Future<void> _chooseBrowser(String url, String site) async {
