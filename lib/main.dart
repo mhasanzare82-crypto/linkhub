@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:android_intent_plus/android_intent.dart';
-import 'package:excel/excel.dart' hide Border;
+import 'package:excel/excel.dart' as xls;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -211,7 +211,7 @@ class _HomePageState extends State<HomePage> {
       if (picked == null) return;
       final bytes = picked.files.single.bytes;
       if (bytes == null) { _say('فایل قابل خواندن نیست.'); return; }
-      final workbook = Excel.decodeBytes(bytes);
+      final workbook = xls.Excel.decodeBytes(bytes);
       if (workbook.tables.isEmpty) { _say('فایل اکسل خالی است.'); return; }
       final sheet = workbook.tables.values.first;
       final known = links.map(linkIdentity).toSet();
@@ -242,18 +242,21 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _export() async {
-    if (links.isEmpty) { _say('هنوز لینکی برای خروجی وجود ندارد.'); return; }
+    if (links.isEmpty) {
+      _say('هنوز لینکی برای خروجی وجود ندارد.');
+      return;
+    }
     try {
-      final workbook = Excel.createExcel();
+      final workbook = xls.Excel.createExcel();
       final sheet = workbook['لینک‌ها'];
       sheet.appendRow([
-        TextCellValue('لینک'), TextCellValue('نام لینک'),
-        TextCellValue('trading view'), TextCellValue('Faraz'),
+        xls.TextCellValue('لینک'), xls.TextCellValue('نام لینک'),
+        xls.TextCellValue('trading view'), xls.TextCellValue('Faraz'),
       ]);
       for (final item in links) {
         sheet.appendRow([
-          TextCellValue(item.link), TextCellValue(item.name),
-          TextCellValue(item.tradingView), TextCellValue(item.faraz),
+          xls.TextCellValue(item.link), xls.TextCellValue(item.name),
+          xls.TextCellValue(item.tradingView), xls.TextCellValue(item.faraz),
         ]);
       }
       final bytes = workbook.save();
