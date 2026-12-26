@@ -15,6 +15,7 @@ class _BrowserPageState extends State<BrowserPage> {
   late final TextEditingController address;
   bool loading = true;
   bool canBack = false;
+  bool canForward = false;
   int progress = 0;
 
   @override
@@ -28,9 +29,10 @@ class _BrowserPageState extends State<BrowserPage> {
           if (!mounted) return;
           setState(() {
             loading = true;
+            progress = 0;
             address.text = value;
           });
-          _backState();
+          _updateNavigationState();
         },
         onProgress: (value) {
           if (mounted) setState(() => progress = value);
@@ -42,7 +44,7 @@ class _BrowserPageState extends State<BrowserPage> {
             progress = 100;
             address.text = value;
           });
-          _backState();
+          _updateNavigationState();
         },
         onWebResourceError: (_) {
           if (mounted) setState(() => loading = false);
@@ -51,9 +53,28 @@ class _BrowserPageState extends State<BrowserPage> {
       ..loadRequest(Uri.parse(widget.url));
   }
 
-  Future<void> _backState() async {
-    final value = await web.canGoBack();
-    if (mounted) setState(() => canBack = value);
+  Future<void> _updateNavigationState() async {
+    final results = await Future.wait([
+      web.canGoBack(),
+      web.canGoForward(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      canBack = results[0];
+      canForward = results[1];
+    });
+  }
+
+  Future<void> _goBack() async {
+    if (!canBack) return;
+    await web.goBack();
+    _updateNavigationState();
+  }
+
+  Future<void> _goForward() async {
+    if (!canForward) return;
+    await web.goForward();
+    _updateNavigationState();
   }
 
   Future<void> _go() async {
@@ -68,6 +89,21 @@ class _BrowserPageState extends State<BrowserPage> {
     await web.loadRequest(Uri.parse(value));
   }
 
+  Widget _compactAction({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 34, height: 40),
+      onPressed: onPressed,
+      icon: Icon(icon, size: 19),
+    );
+  }
+
   @override
   void dispose() {
     address.dispose();
@@ -77,57 +113,70 @@ class _BrowserPageState extends State<BrowserPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('مرورگر داخلی'),
+      automaticallyImplyLeading: false,
+      titleSpacing: 4,
+      leadingWidth: 36,
+      leading: _compactAction(
+        tooltip: 'بستن مرورگر',
+        icon: Icons.close,
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
+      title: TextField(
+        controller: address,
+        textDirection: TextDirection.ltr,
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.go,
+        onSubmitted: (_) => _go(),
+        style: const TextStyle(fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'آدرس صفحه',
+          hintStyle: const TextStyle(fontSize: 13),
+          isDense: true,
+          filled: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 9,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: BorderSide.none,
+          ),
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: 34,
+            minHeight: 36,
+          ),
+          suffixIcon: IconButton(
+            tooltip: 'رفتن به آدرس',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            onPressed: _go,
+            icon: const Icon(Icons.arrow_forward, size: 18),
+          ),
+        ),
+      ),
       actions: [
-        IconButton(
-          tooltip: 'بازگشت',
-          onPressed: canBack ? () async {
-            await web.goBack();
-            _backState();
-          } : null,
-          icon: const Icon(Icons.arrow_back),
+        _compactAction(
+          tooltip: 'صفحه قبلی',
+          icon: Icons.arrow_back,
+          onPressed: canBack ? _goBack : null,
         ),
-        IconButton(
-          tooltip: 'بارگذاری مجدد',
-          onPressed: () => web.reload(),
-          icon: const Icon(Icons.refresh),
+        _compactAction(
+          tooltip: 'صفحه بعدی',
+          icon: Icons.arrow_forward,
+          onPressed: canForward ? _goForward : null,
         ),
-        IconButton(
-          tooltip: 'توقف بارگذاری',
+        _compactAction(
+          tooltip: loading ? 'توقف بارگذاری' : 'بارگذاری مجدد',
+          icon: loading ? Icons.stop : Icons.refresh,
           onPressed: loading
-            ? () => web.runJavaScript('window.stop();')
-            : null,
-          icon: const Icon(Icons.close),
+              ? () => web.runJavaScript('window.stop();')
+              : () => web.reload(),
         ),
+        const SizedBox(width: 2),
       ],
     ),
     body: Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: address,
-                  textDirection: TextDirection.ltr,
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.go,
-                  onSubmitted: (_) => _go(),
-                  decoration: const InputDecoration(
-                    hintText: 'آدرس وب‌سایت',
-                    prefixIcon: Icon(Icons.lock_outline),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: _go,
-                icon: const Icon(Icons.arrow_forward),
-              ),
-            ],
-          ),
-        ),
         if (loading)
           LinearProgressIndicator(
             value: progress == 0 ? null : progress / 100,
