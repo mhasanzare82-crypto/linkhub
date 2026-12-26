@@ -11,7 +11,11 @@ void main() {
     });
     test('rejects unsupported schemes and malformed addresses', () {
       expect(cleanUrl('ftp://example.com'), isNull);
+      expect(cleanUrl('javascript:alert(1)'), isNull);
       expect(cleanUrl('not a url'), isNull);
+      expect(cleanUrl('https://bad host.com'), isNull);
+      expect(cleanUrl('https://-invalid.com'), isNull);
+      expect(cleanUrl('https://example..com'), isNull);
       expect(cleanUrl(''), isNull);
     });
     test('duplicate identity ignores URL fragments', () {
