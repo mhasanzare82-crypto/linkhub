@@ -556,7 +556,14 @@ class _HomePageState extends State<HomePage> {
         throw StateError('تنظیم برگه پیش‌فرض فایل اکسل ناموفق بود.');
       }
 
-      // Keep the first row as data: the requested export has no column header.
+      // The first row defines the meaning and order of the exported columns.
+      sheet.appendRow([
+        xls.TextCellValue('لینک اصلی'),
+        xls.TextCellValue('نام لینک'),
+        xls.TextCellValue('لینک TradingView'),
+        xls.TextCellValue('لینک Faraz'),
+      ]);
+
       var exportedRows = 0;
       for (final item in links) {
         final hasData = item.name.trim().isNotEmpty ||
@@ -565,11 +572,14 @@ class _HomePageState extends State<HomePage> {
             item.faraz.trim().isNotEmpty;
         if (!hasData) continue;
 
+        // A null cell is intentionally left blank in the generated workbook.
         sheet.appendRow([
-          xls.TextCellValue(item.link),
-          xls.TextCellValue(item.name),
-          xls.TextCellValue(item.tradingView),
-          xls.TextCellValue(item.faraz),
+          item.link.trim().isEmpty ? null : xls.TextCellValue(item.link),
+          item.name.trim().isEmpty ? null : xls.TextCellValue(item.name),
+          item.tradingView.trim().isEmpty
+              ? null
+              : xls.TextCellValue(item.tradingView),
+          item.faraz.trim().isEmpty ? null : xls.TextCellValue(item.faraz),
         ]);
         exportedRows++;
       }
