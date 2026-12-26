@@ -653,11 +653,20 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  String _domainInitial(String rawUrl) {
+    final normalized = rawUrl.trim().contains('://')
+        ? rawUrl.trim()
+        : 'https://${rawUrl.trim()}';
+    final host = Uri.tryParse(normalized)?.host.toLowerCase() ?? '';
+    final domain = host.startsWith('www.') ? host.substring(4) : host;
+    if (domain.isEmpty) return '?';
+    return domain[0].toUpperCase();
+  }
+
   Widget _brandButton({
     required String tooltip,
-    required String domain,
-    required String fallback,
-    required Color fallbackColor,
+    required String label,
+    required Color labelColor,
     required VoidCallback onPressed,
   }) => IconButton(
     tooltip: tooltip,
@@ -672,17 +681,12 @@ class _HomePageState extends State<HomePage> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFFE5E9EF)),
       ),
-      child: Image.network(
-        'https://www.google.com/s2/favicons?domain=$domain&sz=64',
-        width: 20,
-        height: 20,
-        errorBuilder: (_, _, _) => Text(
-          fallback,
-          style: TextStyle(
-            color: fallbackColor,
-            fontWeight: FontWeight.w800,
-            fontSize: 11,
-          ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: labelColor,
+          fontWeight: FontWeight.w800,
+          fontSize: 12,
         ),
       ),
     ),
@@ -752,24 +756,28 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         _brandButton(
+          tooltip: 'بازکردن لینک اصلی',
+          label: _domainInitial(item.link),
+          labelColor: const Color(0xFF34495E),
+          onPressed: () => _chooseBrowser(item.link, 'لینک اصلی'),
+        ),
+        _brandButton(
           tooltip: 'بازکردن TradingView',
-          domain: 'tradingview.com',
-          fallback: 'TV',
-          fallbackColor: const Color(0xFF2962FF),
+          label: 'T',
+          labelColor: const Color(0xFF2962FF),
           onPressed: () => _chooseBrowser(item.tradingView, 'TradingView'),
         ),
         _brandButton(
           tooltip: 'بازکردن Faraz',
-          domain: 'faraz.io',
-          fallback: 'F',
-          fallbackColor: const Color(0xFF16836D),
+          label: 'F',
+          labelColor: const Color(0xFF16836D),
           onPressed: () => _chooseBrowser(item.faraz, 'Faraz'),
         ),
-        IconButton(
-          tooltip: 'بازکردن لینک اصلی',
-          visualDensity: VisualDensity.compact,
+        _brandButton(
+          tooltip: 'بازکردن Information',
+          label: 'I',
+          labelColor: const Color(0xFF8E44AD),
           onPressed: () => _chooseBrowser(item.information, 'Information'),
-          icon: const Icon(Icons.info_outline, size: 20),
         ),
         PopupMenuButton<String>(
           tooltip: 'گزینه‌ها',
