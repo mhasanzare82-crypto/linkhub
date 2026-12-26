@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import 'models/saved_link.dart';
 import 'pages/browser_page.dart';
@@ -125,7 +126,6 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
 
     final name = TextEditingController(text: old?.name ?? '');
-    final link = TextEditingController(text: old?.link ?? '');
     final tv = TextEditingController(text: old?.tradingView ?? '');
     final faraz = TextEditingController(text: old?.faraz ?? '');
     final information = TextEditingController(text: old?.information ?? '');
@@ -165,8 +165,6 @@ class _HomePageState extends State<HomePage> {
                   decoration: const InputDecoration(labelText: 'نام لینک'),
                 ),
                 const SizedBox(height: 8),
-                _urlField(link, 'لینک اصلی'),
-                const SizedBox(height: 8),
                 _urlField(tv, 'لینک TradingView'),
                 const SizedBox(height: 8),
                 _urlField(faraz, 'لینک Faraz'),
@@ -181,7 +179,6 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                _credentialFields('لینک اصلی', mainUser, mainPass),
                 _credentialFields('TradingView', tvUser, tvPass),
                 _credentialFields('Faraz', farazUser, farazPass),
                 const SizedBox(height: 4),
@@ -200,17 +197,15 @@ class _HomePageState extends State<HomePage> {
           ),
           FilledButton(
             onPressed: () {
-              final a = _optionalUrl(link.text);
-              final b = _optionalUrl(tv.text);
+                      final b = _optionalUrl(tv.text);
               final c = _optionalUrl(faraz.text);
               final d = _optionalUrl(information.text);
-              final bad = (link.text.trim().isNotEmpty && a == null) ||
-                  (tv.text.trim().isNotEmpty && b == null) ||
+              final bad = (tv.text.trim().isNotEmpty && b == null) ||
                   (faraz.text.trim().isNotEmpty && c == null) ||
                   (information.text.trim().isNotEmpty && d == null);
               if (name.text.trim().isEmpty ||
                   bad ||
-                  (a == null && b == null && c == null && d == null)) {
+                  (b == null && c == null && d == null)) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(
                     content: Text(
@@ -224,7 +219,6 @@ class _HomePageState extends State<HomePage> {
               final updated = SavedLink(
                 id: id,
                 name: name.text.trim(),
-                link: a ?? '',
                 tradingView: b ?? '',
                 faraz: c ?? '',
                 information: d ?? '',
@@ -257,7 +251,7 @@ class _HomePageState extends State<HomePage> {
     );
 
     for (final controller in [
-      name, link, tv, faraz, information,
+      name, tv, faraz, information,
       mainUser, mainPass, tvUser, tvPass, farazUser, farazPass,
     ]) {
       controller.dispose();
@@ -266,7 +260,6 @@ class _HomePageState extends State<HomePage> {
     if (result == null || !mounted) return;
 
     final identity = linkIdentity(
-      link: result.link.link,
       tradingView: result.link.tradingView,
       faraz: result.link.faraz,
       information: result.link.information,
@@ -274,7 +267,6 @@ class _HomePageState extends State<HomePage> {
     final duplicate = links.any((item) =>
         item.id != id &&
         linkIdentity(
-          link: item.link,
           tradingView: item.tradingView,
           faraz: item.faraz,
           information: item.information,
@@ -481,7 +473,6 @@ class _HomePageState extends State<HomePage> {
       }
       final sheet = workbook.tables.values.first;
       final known = links.map((item) => linkIdentity(
-        link: item.link,
         tradingView: item.tradingView,
         faraz: item.faraz,
         information: item.information,
@@ -507,39 +498,38 @@ class _HomePageState extends State<HomePage> {
                 second.toLowerCase().contains('link'));
         if (hasHeader) continue;
 
-        // Current format: name, main URL, TradingView, Faraz, Information.
-        // Legacy format: main URL, name, TradingView, Faraz.
-        final isCurrentFormat = sheet.rows.isNotEmpty &&
-            sheet.rows.first.length >= 5;
-        final rawName = isCurrentFormat ? first : second;
-        final rawLink = isCurrentFormat ? second : first;
-        final rawTv = third;
-        final rawFaraz = fourth;
-        final rawInformation = isCurrentFormat ? fifth : '';
-        final a = _optionalUrl(rawLink);
+        // Current format: name, TradingView, Faraz, Information.
+        // Legacy exports with a main URL are accepted, but that column is ignored.
+        final headerText = sheet.rows.isNotEmpty
+            ? sheet.rows.first.map((cell) => cell?.value?.toString() ?? '').join('|')
+            : '';
+        final hasMainLinkColumn = headerText.contains('لینک اصلی');
+        final hasNameFirst = first.contains('نام') ||
+            first.toLowerCase().contains('name');
+        final rawName = hasNameFirst ? first : (hasMainLinkColumn ? second : first);
+        final rawTv = hasMainLinkColumn ? third : second;
+        final rawFaraz = hasMainLinkColumn ? fourth : third;
+        final rawInformation = hasMainLinkColumn ? fifth : fourth;
         final b = _optionalUrl(rawTv);
         final c = _optionalUrl(rawFaraz);
         final d = _optionalUrl(rawInformation);
-        final bad = (rawLink.isNotEmpty && a == null) ||
-            (rawTv.isNotEmpty && b == null) ||
+        final bad = (rawTv.isNotEmpty && b == null) ||
             (rawFaraz.isNotEmpty && c == null) ||
             (rawInformation.isNotEmpty && d == null);
         if (rawName.isEmpty ||
             bad ||
-            (a == null && b == null && c == null && d == null)) {
+            (b == null && c == null && d == null)) {
           invalid++;
           continue;
         }
         final item = SavedLink(
           id: 'import_${DateTime.now().microsecondsSinceEpoch}_$i',
           name: rawName,
-          link: a ?? '',
           tradingView: b ?? '',
           faraz: c ?? '',
           information: d ?? '',
         );
         final identity = linkIdentity(
-          link: item.link,
           tradingView: item.tradingView,
           faraz: item.faraz,
           information: item.information,
@@ -583,7 +573,6 @@ class _HomePageState extends State<HomePage> {
       // The first row defines the meaning and order of the exported columns.
       sheet.appendRow([
         xls.TextCellValue('نام'),
-        xls.TextCellValue('لینک اصلی'),
         xls.TextCellValue('لینک TradingView'),
         xls.TextCellValue('لینک Faraz'),
         xls.TextCellValue('لینک Information'),
@@ -592,7 +581,6 @@ class _HomePageState extends State<HomePage> {
       var exportedRows = 0;
       for (final item in links) {
         final hasData = item.name.trim().isNotEmpty ||
-            item.link.trim().isNotEmpty ||
             item.tradingView.trim().isNotEmpty ||
             item.faraz.trim().isNotEmpty ||
             item.information.trim().isNotEmpty;
@@ -601,7 +589,6 @@ class _HomePageState extends State<HomePage> {
         // A null cell is intentionally left blank in the generated workbook.
         sheet.appendRow([
           item.name.trim().isEmpty ? null : xls.TextCellValue(item.name),
-          item.link.trim().isEmpty ? null : xls.TextCellValue(item.link),
           item.tradingView.trim().isEmpty
               ? null
               : xls.TextCellValue(item.tradingView),
@@ -640,6 +627,16 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _clearBrowserCache() async {
+    try {
+      await WebViewController().clearCache();
+      await WebViewController().clearLocalStorage();
+      _say('کش مرورگر داخلی پاک شد.');
+    } catch (error) {
+      _say('پاک‌کردن کش ناموفق بود: $error');
+    }
+  }
+
   void _settings() {
     Navigator.push(
       context,
@@ -648,6 +645,7 @@ class _HomePageState extends State<HomePage> {
           count: links.length,
           onImport: _import,
           onExport: _export,
+          onClearCache: _clearBrowserCache,
         ),
       ),
     );
@@ -754,12 +752,6 @@ class _HomePageState extends State<HomePage> {
               child: _ColorMenuItem(color: Color(0xFF8E44AD), label: 'بنفش'),
             ),
           ],
-        ),
-        _brandButton(
-          tooltip: 'بازکردن لینک اصلی',
-          label: _domainInitial(item.link),
-          labelColor: const Color(0xFF34495E),
-          onPressed: () => _chooseBrowser(item.link, 'لینک اصلی'),
         ),
         _brandButton(
           tooltip: 'بازکردن TradingView',
@@ -904,11 +896,13 @@ class SettingsPage extends StatelessWidget {
     required this.count,
     required this.onImport,
     required this.onExport,
+    required this.onClearCache,
   });
 
   final int count;
   final Future<void> Function() onImport;
   final Future<void> Function() onExport;
+  final Future<void> Function() onClearCache;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -924,15 +918,27 @@ class SettingsPage extends StatelessWidget {
         _SettingTile(
           icon: Icons.file_upload_outlined,
           title: 'واردکردن از فایل Excel',
-          subtitle: 'لینک | نام لینک | trading view | Faraz',
+          subtitle: 'نام | TradingView | Faraz | Information',
           onTap: onImport,
         ),
         const SizedBox(height: 8),
         _SettingTile(
           icon: Icons.file_download_outlined,
           title: 'خروجی گرفتن در فایل Excel',
-          subtitle: 'خروجی XLSX؛ اطلاعات ورود در فایل صادر نمی‌شود',
+          subtitle: 'نام | TradingView | Faraz | Information؛ اطلاعات ورود صادر نمی‌شود',
           onTap: onExport,
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          'حافظه برنامه',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
+        const SizedBox(height: 10),
+        _SettingTile(
+          icon: Icons.cleaning_services_outlined,
+          title: 'حذف کش برنامه',
+          subtitle: 'پاک‌کردن فایل‌های موقت و داده‌های ذخیره‌شده مرورگر داخلی',
+          onTap: onClearCache,
         ),
         const SizedBox(height: 24),
         const Text(
