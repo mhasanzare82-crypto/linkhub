@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:android_intent_plus/android_intent.dart';
-import 'package:excel/excel.dart';
+import 'package:excel/excel.dart' hide Border;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -31,7 +31,9 @@ String? cleanUrl(String input) {
   if (!value.contains('://')) value = 'https://$value';
   final uri = Uri.tryParse(value);
   if (uri == null || !uri.hasAuthority || uri.host.isEmpty ||
-      !['http', 'https'].contains(uri.scheme.toLowerCase())) return null;
+      !['http', 'https'].contains(uri.scheme.toLowerCase())) {
+    return null;
+  }
   return uri.replace(scheme: uri.scheme.toLowerCase(), host: uri.host.toLowerCase()).toString();
 }
 String keyOf(String url) => Uri.parse(url).replace(fragment: '').toString();
@@ -147,7 +149,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _delete(int index) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('حذف لینک'),
-      content: Text('«' + links[index].name + '» حذف شود؟'),
+      content: Text('«${links[index].name}» حذف شود؟'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
@@ -159,14 +161,17 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _chooseBrowser(String url, String site) async {
-    if (url.isEmpty) { _say('برای ' + site + ' هنوز لینکی ثبت نشده است.'); return; }
+    if (url.isEmpty) {
+      _say('برای $site هنوز لینکی ثبت نشده است.');
+      return;
+    }
     final choice = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('لینک ' + site + ' کجا باز شود؟',
+            Text('لینک $site کجا باز شود؟',
               style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 10),
             ListTile(leading: const Icon(Icons.language),
@@ -217,7 +222,9 @@ class _HomePageState extends State<HomePage> {
         String cell(int col) => row.length <= col ? '' : (row[col]?.value?.toString().trim() ?? '');
         final rawLink = cell(0), rawName = cell(1), rawTv = cell(2), rawFaraz = cell(3);
         if (i == 0 && (rawLink.toLowerCase().contains('link') ||
-            rawLink.contains('لینک') || rawName.contains('نام'))) continue;
+            rawLink.contains('لینک') || rawName.contains('نام'))) {
+          continue;
+        }
         final a = _optionalUrl(rawLink), b = _optionalUrl(rawTv), c = _optionalUrl(rawFaraz);
         final bad = (rawLink.isNotEmpty && a == null) ||
           (rawTv.isNotEmpty && b == null) || (rawFaraz.isNotEmpty && c == null);
@@ -229,8 +236,8 @@ class _HomePageState extends State<HomePage> {
         if (known.add(linkIdentity(item))) { added.add(item); } else { duplicates++; }
       }
       if (added.isNotEmpty) { setState(() => links.addAll(added)); await _save(); }
-      _say(added.length.toString() + ' لینک اضافه شد؛ ' +
-        duplicates.toString() + ' تکراری و ' + invalid.toString() + ' ردیف نامعتبر نادیده گرفته شد.');
+      _say('${added.length} لینک اضافه شد؛ '
+        '${duplicates} تکراری و ${invalid} ردیف نامعتبر نادیده گرفته شد.');
     } catch (e) { _say('خطا در خواندن فایل اکسل: $e'); }
   }
 
@@ -281,7 +288,7 @@ class _HomePageState extends State<HomePage> {
         Padding(padding: const EdgeInsets.all(16), child: Row(children: [
           const Text('لینک‌های ذخیره‌شده',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          const Spacer(), Text(links.length.toString() + ' لینک'),
+          const Spacer(), Text('${links.length} لینک'),
         ])),
         Container(margin: const EdgeInsets.symmetric(horizontal: 12),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
@@ -296,7 +303,7 @@ class _HomePageState extends State<HomePage> {
         Expanded(child: ListView.separated(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
           itemCount: links.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (context, index) => const SizedBox(height: 8),
           itemBuilder: (ctx, i) {
             final item = links[i];
             return Container(
@@ -354,7 +361,7 @@ class SettingsPage extends StatelessWidget {
         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
       const SizedBox(height: 10),
       _SettingTile(icon: Icons.storage_outlined, title: 'ذخیره‌سازی محلی',
-        subtitle: count.toString() + ' لینک روی همین دستگاه ذخیره شده است.'),
+        subtitle: '$count لینک روی همین دستگاه ذخیره شده است.'),
       const SizedBox(height: 8),
       const _SettingTile(icon: Icons.info_outline, title: 'LinkHub',
         subtitle: 'مدیریت سبک لینک‌ها - نسخه 1.1.0'),
