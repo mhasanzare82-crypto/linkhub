@@ -42,7 +42,8 @@ String linkIdentity({
   required String link,
   required String tradingView,
   required String faraz,
-}) => [link, tradingView, faraz]
+  String information = '',
+}) => [link, tradingView, faraz, information]
     .where((value) => value.isNotEmpty)
     .map(keyOf)
     .toSet()
