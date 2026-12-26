@@ -39,7 +39,7 @@ String keyOf(String url) =>
     Uri.parse(url).replace(fragment: '').toString();
 
 String linkIdentity({
-  required String link,
+  String link = '',
   required String tradingView,
   required String faraz,
   String information = '',
