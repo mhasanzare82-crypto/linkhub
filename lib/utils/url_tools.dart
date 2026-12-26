@@ -1,6 +1,6 @@
 String? cleanUrl(String input) {
   final value = input.trim();
-  if (value.isEmpty || value.contains(RegExp(r'\\s'))) return null;
+  if (value.isEmpty || value.contains(RegExp(r'\s'))) return null;
 
   final hasExplicitScheme =
       RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:').hasMatch(value);
