@@ -740,9 +740,9 @@ class _HomePageState extends State<HomePage> {
           onPressed: () => _chooseBrowser(item.faraz, 'Faraz'),
         ),
         IconButton(
-          tooltip: 'اطلاعات لینک',
+          tooltip: 'بازکردن لینک اصلی',
           visualDensity: VisualDensity.compact,
-          onPressed: () => _showInfo(item),
+          onPressed: () => _chooseBrowser(item.link, 'لینک اصلی'),
           icon: const Icon(Icons.info_outline, size: 20),
         ),
         PopupMenuButton<String>(
