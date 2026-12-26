@@ -128,6 +128,7 @@ class _HomePageState extends State<HomePage> {
     final link = TextEditingController(text: old?.link ?? '');
     final tv = TextEditingController(text: old?.tradingView ?? '');
     final faraz = TextEditingController(text: old?.faraz ?? '');
+    final information = TextEditingController(text: old?.information ?? '');
 
     final mainUser = TextEditingController(
       text: storedCredentials['main']?.username ?? '',
@@ -169,6 +170,8 @@ class _HomePageState extends State<HomePage> {
                 _urlField(tv, 'لینک TradingView'),
                 const SizedBox(height: 8),
                 _urlField(faraz, 'لینک Faraz'),
+                const SizedBox(height: 8),
+                _urlField(information, 'لینک Information'),
                 const Divider(height: 28),
                 const Align(
                   alignment: Alignment.centerRight,
@@ -200,12 +203,14 @@ class _HomePageState extends State<HomePage> {
               final a = _optionalUrl(link.text);
               final b = _optionalUrl(tv.text);
               final c = _optionalUrl(faraz.text);
+              final d = _optionalUrl(information.text);
               final bad = (link.text.trim().isNotEmpty && a == null) ||
                   (tv.text.trim().isNotEmpty && b == null) ||
-                  (faraz.text.trim().isNotEmpty && c == null);
+                  (faraz.text.trim().isNotEmpty && c == null) ||
+                  (information.text.trim().isNotEmpty && d == null);
               if (name.text.trim().isEmpty ||
                   bad ||
-                  (a == null && b == null && c == null)) {
+                  (a == null && b == null && c == null && d == null)) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(
                     content: Text(
@@ -222,6 +227,7 @@ class _HomePageState extends State<HomePage> {
                 link: a ?? '',
                 tradingView: b ?? '',
                 faraz: c ?? '',
+                information: d ?? '',
                 isPinned: old?.isPinned ?? false,
                 accent: old?.accent ?? LinkAccent.green,
               );
@@ -251,7 +257,7 @@ class _HomePageState extends State<HomePage> {
     );
 
     for (final controller in [
-      name, link, tv, faraz,
+      name, link, tv, faraz, information,
       mainUser, mainPass, tvUser, tvPass, farazUser, farazPass,
     ]) {
       controller.dispose();
@@ -263,6 +269,7 @@ class _HomePageState extends State<HomePage> {
       link: result.link.link,
       tradingView: result.link.tradingView,
       faraz: result.link.faraz,
+      information: result.link.information,
     );
     final duplicate = links.any((item) =>
         item.id != id &&
@@ -270,6 +277,7 @@ class _HomePageState extends State<HomePage> {
           link: item.link,
           tradingView: item.tradingView,
           faraz: item.faraz,
+          information: item.information,
         ) == identity);
     if (duplicate) {
       _say('این مجموعه آدرس قبلاً ذخیره شده است.');
@@ -476,6 +484,7 @@ class _HomePageState extends State<HomePage> {
         link: item.link,
         tradingView: item.tradingView,
         faraz: item.faraz,
+        information: item.information,
       )).toSet();
       final added = <SavedLink>[];
       var invalid = 0;
@@ -486,25 +495,38 @@ class _HomePageState extends State<HomePage> {
         String cell(int col) => row.length <= col
             ? ''
             : (row[col]?.value?.toString().trim() ?? '');
-        final rawLink = cell(0);
-        final rawName = cell(1);
-        final rawTv = cell(2);
-        final rawFaraz = cell(3);
-        if (i == 0 &&
-            (rawLink.toLowerCase().contains('link') ||
-                rawLink.contains('لینک') ||
-                rawName.contains('نام'))) {
-          continue;
-        }
+        final first = cell(0);
+        final second = cell(1);
+        final third = cell(2);
+        final fourth = cell(3);
+        final fifth = cell(4);
+        final hasHeader = i == 0 &&
+            (first.contains('نام') ||
+                first.toLowerCase().contains('name') ||
+                second.contains('لینک') ||
+                second.toLowerCase().contains('link'));
+        if (hasHeader) continue;
+
+        // Current format: name, main URL, TradingView, Faraz, Information.
+        // Legacy format: main URL, name, TradingView, Faraz.
+        final isCurrentFormat = sheet.rows.isNotEmpty &&
+            sheet.rows.first.length >= 5;
+        final rawName = isCurrentFormat ? first : second;
+        final rawLink = isCurrentFormat ? second : first;
+        final rawTv = third;
+        final rawFaraz = fourth;
+        final rawInformation = isCurrentFormat ? fifth : '';
         final a = _optionalUrl(rawLink);
         final b = _optionalUrl(rawTv);
         final c = _optionalUrl(rawFaraz);
+        final d = _optionalUrl(rawInformation);
         final bad = (rawLink.isNotEmpty && a == null) ||
             (rawTv.isNotEmpty && b == null) ||
-            (rawFaraz.isNotEmpty && c == null);
+            (rawFaraz.isNotEmpty && c == null) ||
+            (rawInformation.isNotEmpty && d == null);
         if (rawName.isEmpty ||
             bad ||
-            (a == null && b == null && c == null)) {
+            (a == null && b == null && c == null && d == null)) {
           invalid++;
           continue;
         }
@@ -514,11 +536,13 @@ class _HomePageState extends State<HomePage> {
           link: a ?? '',
           tradingView: b ?? '',
           faraz: c ?? '',
+          information: d ?? '',
         );
         final identity = linkIdentity(
           link: item.link,
           tradingView: item.tradingView,
           faraz: item.faraz,
+          information: item.information,
         );
         if (known.add(identity)) {
           added.add(item);
@@ -558,10 +582,11 @@ class _HomePageState extends State<HomePage> {
 
       // The first row defines the meaning and order of the exported columns.
       sheet.appendRow([
+        xls.TextCellValue('نام'),
         xls.TextCellValue('لینک اصلی'),
-        xls.TextCellValue('نام لینک'),
         xls.TextCellValue('لینک TradingView'),
         xls.TextCellValue('لینک Faraz'),
+        xls.TextCellValue('لینک Information'),
       ]);
 
       var exportedRows = 0;
@@ -569,17 +594,21 @@ class _HomePageState extends State<HomePage> {
         final hasData = item.name.trim().isNotEmpty ||
             item.link.trim().isNotEmpty ||
             item.tradingView.trim().isNotEmpty ||
-            item.faraz.trim().isNotEmpty;
+            item.faraz.trim().isNotEmpty ||
+            item.information.trim().isNotEmpty;
         if (!hasData) continue;
 
         // A null cell is intentionally left blank in the generated workbook.
         sheet.appendRow([
-          item.link.trim().isEmpty ? null : xls.TextCellValue(item.link),
           item.name.trim().isEmpty ? null : xls.TextCellValue(item.name),
+          item.link.trim().isEmpty ? null : xls.TextCellValue(item.link),
           item.tradingView.trim().isEmpty
               ? null
               : xls.TextCellValue(item.tradingView),
           item.faraz.trim().isEmpty ? null : xls.TextCellValue(item.faraz),
+          item.information.trim().isEmpty
+              ? null
+              : xls.TextCellValue(item.information),
         ]);
         exportedRows++;
       }
@@ -739,7 +768,7 @@ class _HomePageState extends State<HomePage> {
         IconButton(
           tooltip: 'بازکردن لینک اصلی',
           visualDensity: VisualDensity.compact,
-          onPressed: () => _chooseBrowser(item.link, 'لینک اصلی'),
+          onPressed: () => _chooseBrowser(item.information, 'Information'),
           icon: const Icon(Icons.info_outline, size: 20),
         ),
         PopupMenuButton<String>(
