@@ -60,7 +60,6 @@ class SavedLink {
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
-    'link': link,
     'tradingView': tradingView,
     'faraz': faraz,
     'information': information,
@@ -74,7 +73,7 @@ class SavedLink {
   }) => SavedLink(
     id: (map['id'] ?? fallbackId).toString(),
     name: (map['name'] ?? '').toString(),
-    link: (map['link'] ?? map['url'] ?? '').toString(),
+    link: '',
     tradingView: (map['tradingView'] ?? map['trading_view'] ?? '').toString(),
     faraz: (map['faraz'] ?? '').toString(),
     information: (map['information'] ?? '').toString(),
