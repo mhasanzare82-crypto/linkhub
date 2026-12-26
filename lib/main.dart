@@ -497,28 +497,6 @@ class _BrowserPageState extends State<BrowserPage> {
     ]),
   );
 }
-,
-  ).hasMatch(host);
-
-  if (host.isEmpty || !validHost || uri.port > 65535) {
-    return null;
-  }
-
-  final labels = host.split('.');
-  if (labels.any((label) =>
-      label.isEmpty ||
-      label.startsWith('-') ||
-      label.endsWith('-'))) {
-    return null;
-  }
-
-  return uri
-      .replace(
-        scheme: uri.scheme.toLowerCase(),
-        host: host.toLowerCase(),
-      )
-      .toString();
-}
 String keyOf(String url) => Uri.parse(url).replace(fragment: '').toString();
 String linkIdentity(SavedLink item) => [item.link, item.tradingView, item.faraz]
     .where((v) => v.isNotEmpty).map(keyOf).toSet().toList().join('|');
