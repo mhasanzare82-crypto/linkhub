@@ -559,26 +559,44 @@ class _HomePageState extends State<HomePage> {
     }
     try {
       final workbook = xls.Excel.createExcel();
+
+      // Populate the workbook's original opening sheet instead of creating
+      // a second sheet while leaving the default Sheet1 empty.
+      workbook.rename('Sheet1', 'لینک‌ها');
       final sheet = workbook['لینک‌ها'];
-      sheet.appendRow([
-        xls.TextCellValue('لینک'),
-        xls.TextCellValue('نام لینک'),
-        xls.TextCellValue('trading view'),
-        xls.TextCellValue('Faraz'),
-      ]);
+      final defaultSheetSet = workbook.setDefaultSheet('لینک‌ها');
+      if (!defaultSheetSet) {
+        throw StateError('تنظیم برگه پیش‌فرض فایل اکسل ناموفق بود.');
+      }
+
+      // Keep the first row as data: the requested export has no column header.
+      var exportedRows = 0;
       for (final item in links) {
+        final hasData = item.name.trim().isNotEmpty ||
+            item.link.trim().isNotEmpty ||
+            item.tradingView.trim().isNotEmpty ||
+            item.faraz.trim().isNotEmpty;
+        if (!hasData) continue;
+
         sheet.appendRow([
           xls.TextCellValue(item.link),
           xls.TextCellValue(item.name),
           xls.TextCellValue(item.tradingView),
           xls.TextCellValue(item.faraz),
         ]);
+        exportedRows++;
       }
-      final bytes = workbook.save();
-      if (bytes == null) {
-        _say('ساخت فایل اکسل ناموفق بود.');
+
+      if (exportedRows == 0) {
+        _say('اطلاعات معتبری برای خروجی گرفتن وجود ندارد.');
         return;
       }
+
+      final bytes = workbook.save();
+      if (bytes == null || bytes.isEmpty) {
+        throw StateError('فایل اکسل بدون داده تولید شد.');
+      }
+
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'ذخیره خروجی لینک‌ها',
         fileName: 'linkhub_links.xlsx',
@@ -586,9 +604,13 @@ class _HomePageState extends State<HomePage> {
         allowedExtensions: ['xlsx'],
         bytes: Uint8List.fromList(bytes),
       );
-      if (path != null) _say('فایل خروجی ذخیره شد.');
-    } catch (error) {
-      _say('خطا در ساخت فایل اکسل: $error');
+      if (path != null) {
+        _say('$exportedRows لینک با موفقیت در فایل اکسل ذخیره شد.');
+      }
+    } catch (error, stackTrace) {
+      debugPrint('LinkHub Excel export failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _say('خطا در ساخت یا ذخیره فایل اکسل: $error');
     }
   }
 
