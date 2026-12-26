@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:excel/excel.dart' as xls;
@@ -124,6 +123,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _edit({SavedLink? old}) async {
     final id = old?.id ?? 'link_${DateTime.now().microsecondsSinceEpoch}';
     final storedCredentials = await credentialStore.read(id);
+    if (!mounted) return;
 
     final name = TextEditingController(text: old?.name ?? '');
     final link = TextEditingController(text: old?.link ?? '');
@@ -628,7 +628,7 @@ class _HomePageState extends State<HomePage> {
         'https://www.google.com/s2/favicons?domain=$domain&sz=64',
         width: 20,
         height: 20,
-        errorBuilder: (_, __, ___) => Text(
+        errorBuilder: (_, _, _) => Text(
           fallback,
           style: TextStyle(
             color: fallbackColor,
@@ -809,7 +809,7 @@ class _HomePageState extends State<HomePage> {
                     child: ListView.separated(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
                       itemCount: orderedLinks.length,
-                      separatorBuilder: (_, __) =>
+                      separatorBuilder: (_, _) =>
                           const SizedBox(height: 8),
                       itemBuilder: (_, index) =>
                           _linkCard(orderedLinks[index]),
