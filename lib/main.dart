@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:excel/excel.dart' as xls;
 import 'package:file_picker/file_picker.dart';
@@ -237,7 +236,7 @@ class _HomePageState extends State<HomePage> {
       }
       if (added.isNotEmpty) { setState(() => links.addAll(added)); await _save(); }
       _say('${added.length} لینک اضافه شد؛ '
-        '${duplicates} تکراری و ${invalid} ردیف نامعتبر نادیده گرفته شد.');
+        '$duplicates تکراری و $invalid ردیف نامعتبر نادیده گرفته شد.');
     } catch (e) { _say('خطا در خواندن فایل اکسل: $e'); }
   }
 
