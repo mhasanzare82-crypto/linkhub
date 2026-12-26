@@ -27,12 +27,10 @@ void main() {
 
     test('duplicate identity ignores URL fragments', () {
       final first = linkIdentity(
-        link: '',
         tradingView: 'https://tradingview.com/chart#one',
         faraz: 'https://faraz.io/market',
       );
       final second = linkIdentity(
-        link: '',
         tradingView: 'https://tradingview.com/chart#two',
         faraz: 'https://faraz.io/market',
       );
@@ -42,13 +40,11 @@ void main() {
 
   test('Information URL participates in duplicate identity', () {
     final first = linkIdentity(
-      link: 'https://example.com',
       tradingView: '',
       faraz: '',
       information: 'https://example.com/info',
     );
     final second = linkIdentity(
-      link: 'https://example.com',
       tradingView: '',
       faraz: '',
       information: 'https://example.com/other',
@@ -56,20 +52,20 @@ void main() {
     expect(first, isNot(second));
   });
 
-  test('legacy data migrates from the old url field', () {
+  test('legacy main URL is ignored when reading saved data', () {
     final item = SavedLink.fromJson(
       {'name': 'Old link', 'url': 'https://example.com'},
       fallbackId: 'legacy-1',
     );
     expect(item.id, 'legacy-1');
-    expect(item.link, 'https://example.com');
+    expect(item.link, isEmpty);
     expect(item.tradingView, isEmpty);
     expect(item.faraz, isEmpty);
     expect(item.information, isEmpty);
     expect(item.isPinned, isFalse);
   });
 
-  test('serialization retains pin and accent preferences', () {
+  test('serialization retains preferences but excludes the main URL', () {
     final item = SavedLink(
       id: 'link-1',
       name: 'Gold',
@@ -80,13 +76,16 @@ void main() {
       isPinned: true,
       accent: LinkAccent.purple,
     );
+    final json = item.toJson();
+    expect(json.containsKey('link'), isFalse);
+
     final restored = SavedLink.fromJson(
-      item.toJson(),
+      json,
       fallbackId: 'fallback',
     );
     expect(restored.id, item.id);
     expect(restored.name, item.name);
-    expect(restored.link, item.link);
+    expect(restored.link, isEmpty);
     expect(restored.tradingView, item.tradingView);
     expect(restored.faraz, item.faraz);
     expect(restored.information, item.information);
