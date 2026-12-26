@@ -61,12 +61,14 @@ class _HomePageState extends State<HomePage> {
   bool loading = true;
 
   List<SavedLink> get orderedLinks {
-    final result = [...links];
+    final result = links.asMap().entries.toList();
     result.sort((a, b) {
-      if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
-      return 0;
+      if (a.value.isPinned != b.value.isPinned) {
+        return a.value.isPinned ? -1 : 1;
+      }
+      return a.key.compareTo(b.key);
     });
-    return result;
+    return result.map((entry) => entry.value).toList();
   }
 
   @override
