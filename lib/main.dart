@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:excel/excel.dart' as xls;
@@ -46,7 +47,29 @@ String? cleanUrl(String input) {
 
   final host = uri.host;
   final validHost = RegExp(
-    r'^[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?
+    r'^[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?$',
+  ).hasMatch(host);
+
+  if (!validHost ||
+      host.split('.').any((label) =>
+          label.isEmpty || label.startsWith('-') || label.endsWith('-'))) {
+    return null;
+  }
+
+  try {
+    if (uri.hasPort && (uri.port < 1 || uri.port > 65535)) {
+      return null;
+    }
+  } on FormatException {
+    return null;
+  }
+
+  return uri.replace(
+    scheme: uri.scheme.toLowerCase(),
+    host: host.toLowerCase(),
+  ).toString();
+}
+
 String keyOf(String url) => Uri.parse(url).replace(fragment: '').toString();
 String linkIdentity(SavedLink item) => [item.link, item.tradingView, item.faraz]
     .where((v) => v.isNotEmpty).map(keyOf).toSet().toList().join('|');
