@@ -1,14 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linkhub/main.dart';
+import 'package:linkhub/models/saved_link.dart';
+import 'package:linkhub/utils/url_tools.dart';
 
 void main() {
   group('LinkHub URL handling', () {
     test('adds HTTPS when a scheme is omitted', () {
       expect(cleanUrl('example.com'), 'https://example.com');
     });
+
     test('normalizes scheme and host casing', () {
-      expect(cleanUrl('HTTPS://Example.COM/path'), 'https://example.com/path');
+      expect(
+        cleanUrl('HTTPS://Example.COM/path'),
+        'https://example.com/path',
+      );
     });
+
     test('rejects unsupported schemes and malformed addresses', () {
       expect(cleanUrl('ftp://example.com'), isNull);
       expect(cleanUrl('javascript:alert(1)'), isNull);
@@ -18,27 +24,54 @@ void main() {
       expect(cleanUrl('https://example..com'), isNull);
       expect(cleanUrl(''), isNull);
     });
+
     test('duplicate identity ignores URL fragments', () {
-      const first = SavedLink(name: 'Chart',
-        tradingView: 'https://tradingview.com/chart#one', faraz: 'https://faraz.io/market');
-      const second = SavedLink(name: 'Chart',
-        tradingView: 'https://tradingview.com/chart#two', faraz: 'https://faraz.io/market');
-      expect(linkIdentity(first), linkIdentity(second));
+      final first = linkIdentity(
+        link: '',
+        tradingView: 'https://tradingview.com/chart#one',
+        faraz: 'https://faraz.io/market',
+      );
+      final second = linkIdentity(
+        link: '',
+        tradingView: 'https://tradingview.com/chart#two',
+        faraz: 'https://faraz.io/market',
+      );
+      expect(first, second);
     });
   });
+
   test('legacy data migrates from the old url field', () {
-    final item = SavedLink.fromJson({'name': 'Old link', 'url': 'https://example.com'});
+    final item = SavedLink.fromJson(
+      {'name': 'Old link', 'url': 'https://example.com'},
+      fallbackId: 'legacy-1',
+    );
+    expect(item.id, 'legacy-1');
     expect(item.link, 'https://example.com');
     expect(item.tradingView, isEmpty);
     expect(item.faraz, isEmpty);
+    expect(item.isPinned, isFalse);
   });
-  test('new link serialization retains all four fields', () {
-    const item = SavedLink(name: 'Gold', link: 'https://example.com',
-      tradingView: 'https://tradingview.com/chart', faraz: 'https://faraz.io/chart');
-    final restored = SavedLink.fromJson(item.toJson());
+
+  test('serialization retains pin and accent preferences', () {
+    final item = SavedLink(
+      id: 'link-1',
+      name: 'Gold',
+      link: 'https://example.com',
+      tradingView: 'https://tradingview.com/chart',
+      faraz: 'https://faraz.io/chart',
+      isPinned: true,
+      accent: LinkAccent.purple,
+    );
+    final restored = SavedLink.fromJson(
+      item.toJson(),
+      fallbackId: 'fallback',
+    );
+    expect(restored.id, item.id);
     expect(restored.name, item.name);
     expect(restored.link, item.link);
     expect(restored.tradingView, item.tradingView);
     expect(restored.faraz, item.faraz);
+    expect(restored.isPinned, isTrue);
+    expect(restored.accent, LinkAccent.purple);
   });
 }
