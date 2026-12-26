@@ -24,6 +24,7 @@ class SavedLink {
     this.link = '',
     this.tradingView = '',
     this.faraz = '',
+    this.information = '',
     this.isPinned = false,
     this.accent = LinkAccent.green,
   });
@@ -33,6 +34,7 @@ class SavedLink {
   final String link;
   final String tradingView;
   final String faraz;
+  final String information;
   final bool isPinned;
   final LinkAccent accent;
 
@@ -41,6 +43,7 @@ class SavedLink {
     String? link,
     String? tradingView,
     String? faraz,
+    String? information,
     bool? isPinned,
     LinkAccent? accent,
   }) => SavedLink(
@@ -49,6 +52,7 @@ class SavedLink {
     link: link ?? this.link,
     tradingView: tradingView ?? this.tradingView,
     faraz: faraz ?? this.faraz,
+    information: information ?? this.information,
     isPinned: isPinned ?? this.isPinned,
     accent: accent ?? this.accent,
   );
@@ -59,6 +63,7 @@ class SavedLink {
     'link': link,
     'tradingView': tradingView,
     'faraz': faraz,
+    'information': information,
     'isPinned': isPinned,
     'accent': accent.storageValue,
   };
@@ -72,6 +77,7 @@ class SavedLink {
     link: (map['link'] ?? map['url'] ?? '').toString(),
     tradingView: (map['tradingView'] ?? map['trading_view'] ?? '').toString(),
     faraz: (map['faraz'] ?? '').toString(),
+    information: (map['information'] ?? '').toString(),
     isPinned: map['isPinned'] == true,
     accent: LinkAccentStyle.fromStorage(map['accent']),
   );
