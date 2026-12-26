@@ -130,12 +130,6 @@ class _HomePageState extends State<HomePage> {
     final faraz = TextEditingController(text: old?.faraz ?? '');
     final information = TextEditingController(text: old?.information ?? '');
 
-    final mainUser = TextEditingController(
-      text: storedCredentials['main']?.username ?? '',
-    );
-    final mainPass = TextEditingController(
-      text: storedCredentials['main']?.password ?? '',
-    );
     final tvUser = TextEditingController(
       text: storedCredentials['tradingView']?.username ?? '',
     );
@@ -226,10 +220,6 @@ class _HomePageState extends State<HomePage> {
                 accent: old?.accent ?? LinkAccent.green,
               );
               final credentials = <String, SiteCredentials>{
-                'main': SiteCredentials(
-                  username: mainUser.text.trim(),
-                  password: mainPass.text,
-                ),
                 'tradingView': SiteCredentials(
                   username: tvUser.text.trim(),
                   password: tvPass.text,
@@ -252,7 +242,7 @@ class _HomePageState extends State<HomePage> {
 
     for (final controller in [
       name, tv, faraz, information,
-      mainUser, mainPass, tvUser, tvPass, farazUser, farazPass,
+      tvUser, tvPass, farazUser, farazPass,
     ]) {
       controller.dispose();
     }
@@ -649,16 +639,6 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
-  }
-
-  String _domainInitial(String rawUrl) {
-    final normalized = rawUrl.trim().contains('://')
-        ? rawUrl.trim()
-        : 'https://${rawUrl.trim()}';
-    final host = Uri.tryParse(normalized)?.host.toLowerCase() ?? '';
-    final domain = host.startsWith('www.') ? host.substring(4) : host;
-    if (domain.isEmpty) return '?';
-    return domain[0].toUpperCase();
   }
 
   Widget _brandButton({
