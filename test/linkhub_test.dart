@@ -40,6 +40,22 @@ void main() {
     });
   });
 
+  test('Information URL participates in duplicate identity', () {
+    final first = linkIdentity(
+      link: 'https://example.com',
+      tradingView: '',
+      faraz: '',
+      information: 'https://example.com/info',
+    );
+    final second = linkIdentity(
+      link: 'https://example.com',
+      tradingView: '',
+      faraz: '',
+      information: 'https://example.com/other',
+    );
+    expect(first, isNot(second));
+  });
+
   test('legacy data migrates from the old url field', () {
     final item = SavedLink.fromJson(
       {'name': 'Old link', 'url': 'https://example.com'},
@@ -49,6 +65,7 @@ void main() {
     expect(item.link, 'https://example.com');
     expect(item.tradingView, isEmpty);
     expect(item.faraz, isEmpty);
+    expect(item.information, isEmpty);
     expect(item.isPinned, isFalse);
   });
 
@@ -59,6 +76,7 @@ void main() {
       link: 'https://example.com',
       tradingView: 'https://tradingview.com/chart',
       faraz: 'https://faraz.io/chart',
+      information: 'https://example.com/info',
       isPinned: true,
       accent: LinkAccent.purple,
     );
@@ -71,6 +89,7 @@ void main() {
     expect(restored.link, item.link);
     expect(restored.tradingView, item.tradingView);
     expect(restored.faraz, item.faraz);
+    expect(restored.information, item.information);
     expect(restored.isPinned, isTrue);
     expect(restored.accent, LinkAccent.purple);
   });
