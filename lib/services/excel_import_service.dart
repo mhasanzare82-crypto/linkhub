@@ -128,10 +128,20 @@ class ExcelImportService {
     for (var rowIndex = 0; rowIndex < limit; rowIndex++) {
       final mapping = <_CompanyColumn, int>{};
       final row = rows[rowIndex];
+      int? linkNameColumn;
+      int? symbolColumn;
       for (var columnIndex = 0; columnIndex < row.length; columnIndex++) {
         final header = _normalizeHeader(_cellValueText(row[columnIndex]?.value));
+        if (header == 'ناملینک') linkNameColumn = columnIndex;
+        if (header == 'نماد') symbolColumn = columnIndex;
         final column = _columnForHeader(header);
         if (column != null) mapping[column] = columnIndex;
+      }
+      // This input template stores the ticker under 'نام لینک' and the company name under 'نماد'.
+      // The legacy 'نام شرکت | نماد' template remains supported when 'نام لینک' is absent.
+      if (linkNameColumn != null && symbolColumn != null) {
+        mapping[_CompanyColumn.symbol] = linkNameColumn;
+        mapping[_CompanyColumn.name] = symbolColumn;
       }
       if (mapping.containsKey(_CompanyColumn.name) &&
           mapping.containsKey(_CompanyColumn.symbol)) {
@@ -140,7 +150,6 @@ class ExcelImportService {
     }
     return null;
   }
-
   _CompanyColumn? _columnForHeader(String value) {
     if (const {
       'نامشرکت',
