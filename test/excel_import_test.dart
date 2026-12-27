@@ -62,6 +62,26 @@ void main() {
       expect(result.linksToUpsert.single.faraz, isEmpty);
     });
 
+    test('maps input template ticker from نام لینک and company name from نماد', () {
+      final bytes = _workbookBytes(
+        headers: ['نام لینک', 'نماد', 'لینک البانک'],
+        rows: [
+          ['AAPL', 'Apple Inc.', 'https://www.lbank.com/futures/aaplusdt'],
+        ],
+      );
+
+      final result = ExcelImportService().importBytes(
+        bytes,
+        existingLinks: const [],
+      );
+
+      expect(result.addedCount, 1);
+      expect(result.invalidRowCount, 0);
+      expect(result.linksToUpsert.single.symbol, 'AAPL');
+      expect(result.linksToUpsert.single.name, 'Apple Inc.');
+      expect(result.linksToUpsert.single.lbankUrl, 'https://www.lbank.com/futures/aaplusdt');
+    });
+
     test('maps reordered headers and preserves existing values for blank cells', () {
       final existing = SavedLink(
         id: 'existing-aapl',
