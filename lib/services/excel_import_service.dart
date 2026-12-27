@@ -34,8 +34,7 @@ class ExcelImportService {
       throw const FormatException('هیچ برگه‌ای در فایل اکسل پیدا نشد.');
     }
 
-    final selected = _selectSheet(tables);
-    final sheet = selected.sheet;
+    final sheet = _selectSheet(tables);
     final header = _findHeader(sheet);
     final columns = header?.columns ?? const {
       _CompanyColumn.name: 0,
@@ -113,16 +112,14 @@ class ExcelImportService {
     );
   }
 
-  ({xls.Sheet sheet, String name}) _selectSheet(
-    Map<String, xls.Sheet> tables,
-  ) {
+  xls.Sheet _selectSheet(Map<String, xls.Sheet> tables) {
     for (final entry in tables.entries) {
       if (_findHeader(entry.value) != null) {
-        return (sheet: entry.value, name: entry.key);
+        return entry.value;
       }
     }
     final first = tables.entries.first;
-    return (sheet: first.value, name: first.key);
+    return first.value;
   }
 
   _HeaderMapping? _findHeader(xls.Sheet sheet) {
@@ -132,7 +129,7 @@ class ExcelImportService {
       final mapping = <_CompanyColumn, int>{};
       final row = rows[rowIndex];
       for (var columnIndex = 0; columnIndex < row.length; columnIndex++) {
-        final header = _normalizeHeader(row[columnIndex]?.value?.toString() ?? '');
+        final header = _normalizeHeader(_cellValueText(row[columnIndex]?.value));
         final column = _columnForHeader(header);
         if (column != null) mapping[column] = columnIndex;
       }
@@ -204,6 +201,16 @@ class ExcelImportService {
       .replaceAll('\u200c', '')
       .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]'), '');
 
+  String _cellValueText(xls.CellValue? value) {
+    if (value is xls.TextCellValue) {
+      return value.value.toPlainText();
+    }
+    if (value is xls.FormulaCellValue) {
+      return _cellValueText(value.cachedValue);
+    }
+    return value?.toString() ?? '';
+  }
+
   bool _hasContent(List<xls.Data?> row) => row.any(
         (cell) => cell?.value != null || cell?.hyperlink != null,
       );
@@ -214,7 +221,7 @@ class ExcelImportService {
         columnIndex >= row.length) {
       return '';
     }
-    return row[columnIndex]?.value?.toString().trim() ?? '';
+    return _cellValueText(row[columnIndex]?.value).trim();
   }
 
   String _readUrl(List<xls.Data?> row, int? columnIndex) {
@@ -227,7 +234,7 @@ class ExcelImportService {
     final hyperlinkUrl = cell?.hyperlink?.url?.trim() ?? '';
     return hyperlinkUrl.isNotEmpty
         ? hyperlinkUrl
-        : cell?.value?.toString().trim() ?? '';
+        : _cellValueText(cell?.value).trim();
   }
 
   String? _optionalUrl(String value) =>

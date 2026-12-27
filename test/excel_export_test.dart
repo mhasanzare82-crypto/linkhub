@@ -25,8 +25,13 @@ void main() {
     expect(bytes, isNotNull);
     final decoded = xls.Excel.decodeBytes(bytes!);
     final rows = decoded.tables['شرکت‌ها']!.rows;
+    String? cellText(xls.Data? cell) {
+      final value = cell?.value;
+      if (value is xls.TextCellValue) return value.value.toPlainText();
+      return value?.toString();
+    }
     expect(rows, hasLength(2));
-    expect(rows[0].map((cell) => cell?.value?.toString()).toList(), [
+    expect(rows[0].map((cell) => cellText(cell)).toList(), [
       'نام شرکت', 'نماد', 'لینک LBank', 'لینک TradingView', 'لینک Faraz',
     ]);
     expect(rows[1].map((cell) => cell?.value?.toString()).toList(), [
