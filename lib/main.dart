@@ -132,6 +132,12 @@ class _HomePageState extends State<HomePage> {
     final faraz = TextEditingController(text: old?.faraz ?? '');
     final lbank = TextEditingController(text: old?.lbankUrl ?? '');
 
+    final lbankUser = TextEditingController(
+      text: storedCredentials['lbank']?.username ?? '',
+    );
+    final lbankPass = TextEditingController(
+      text: storedCredentials['lbank']?.password ?? '',
+    );
     final tvUser = TextEditingController(
       text: storedCredentials['tradingView']?.username ?? '',
     );
@@ -178,6 +184,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                _credentialFields('LBank', lbankUser, lbankPass),
                 _credentialFields('TradingView', tvUser, tvPass),
                 _credentialFields('Faraz', farazUser, farazPass),
                 const SizedBox(height: 4),
@@ -226,6 +233,10 @@ class _HomePageState extends State<HomePage> {
                 accent: old?.accent ?? LinkAccent.green,
               );
               final credentials = <String, SiteCredentials>{
+                'lbank': SiteCredentials(
+                  username: lbankUser.text.trim(),
+                  password: lbankPass.text,
+                ),
                 'tradingView': SiteCredentials(
                   username: tvUser.text.trim(),
                   password: tvPass.text,
@@ -248,7 +259,7 @@ class _HomePageState extends State<HomePage> {
 
     for (final controller in [
       name, symbol, tv, faraz, lbank,
-      tvUser, tvPass, farazUser, farazPass,
+      lbankUser, lbankPass, tvUser, tvPass, farazUser, farazPass,
     ]) {
       controller.dispose();
     }
