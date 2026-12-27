@@ -474,7 +474,7 @@ class _HomePageState extends State<HomePage> {
         } else {
           mergedBySymbol[symbol] = current.copyWith(
             name: name,
-            lbankUrl: lbank == null ? current.lbankUrl : lbank,
+            lbankUrl: lbank ?? current.lbankUrl,
             tradingView: tv ?? current.tradingView,
             faraz: faraz ?? current.faraz,
           );
