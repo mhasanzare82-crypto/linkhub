@@ -254,18 +254,9 @@ class _HomePageState extends State<HomePage> {
 
     if (result == null || !mounted) return;
 
-    final identity = linkIdentity(
-      tradingView: result.link.tradingView,
-      faraz: result.link.faraz,
-      lbankUrl: result.link.lbankUrl,
-    );
-    final duplicate = links.any((item) =>
-        item.id != id &&
-        linkIdentity(
-          tradingView: item.tradingView,
-          faraz: item.faraz,
-          lbankUrl: item.lbankUrl,
-        ) == identity);
+    final symbol = result.link.symbol.trim().toUpperCase();
+    final duplicate = symbol.isNotEmpty && links.any((item) =>
+        item.id != id && item.symbol.trim().toUpperCase() == symbol);
     if (duplicate) {
       _say('این مجموعه آدرس قبلاً ذخیره شده است.');
       return;
@@ -649,11 +640,16 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            item.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (item.symbol.isNotEmpty)
+                Text(item.symbol, textDirection: TextDirection.ltr,
+                  style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+            ],
           ),
         ),
         IconButton(
