@@ -254,9 +254,9 @@ class _HomePageState extends State<HomePage> {
 
     if (result == null || !mounted) return;
 
-    final symbol = result.link.symbol.trim().toUpperCase();
-    final duplicate = symbol.isNotEmpty && links.any((item) =>
-        item.id != id && item.symbol.trim().toUpperCase() == symbol);
+    final symbolValue = result.link.symbol.trim().toUpperCase();
+    final duplicate = symbolValue.isNotEmpty && links.any((item) =>
+        item.id != id && item.symbol.trim().toUpperCase() == symbolValue);
     if (duplicate) {
       _say('این مجموعه آدرس قبلاً ذخیره شده است.');
       return;
@@ -475,8 +475,8 @@ class _HomePageState extends State<HomePage> {
           mergedBySymbol[symbol] = current.copyWith(
             name: name,
             lbankUrl: lbank == null ? current.lbankUrl : lbank,
-            tradingView: tv == null ? current.tradingView : tv,
-            faraz: faraz == null ? current.faraz : faraz,
+            tradingView: tv ?? current.tradingView,
+            faraz: faraz ?? current.faraz,
           );
           updatedCount++;
         }
