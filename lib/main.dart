@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:android_intent_plus/android_intent.dart';
-import 'package:excel/excel.dart' as xls;
+import 'package:excel_community/excel_community.dart' as xls;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +11,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import 'models/saved_link.dart';
 import 'pages/browser_page.dart';
+import 'services/excel_import_service.dart';
 import 'services/secure_credential_store.dart';
 import 'utils/url_tools.dart';
 
@@ -441,58 +442,59 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _import() async {
     try {
-      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['xlsx'], withData: true);
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['xlsx'],
+        allowMultiple: false,
+        withData: true,
+      );
       if (picked == null) return;
+
       final bytes = picked.files.single.bytes;
-      if (bytes == null) { _say('فایل قابل خواندن نیست.'); return; }
-      final workbook = xls.Excel.decodeBytes(bytes);
-      if (workbook.tables.isEmpty) { _say('فایل اکسل خالی است.'); return; }
-      final sheet = workbook.tables.values.first;
-      final additions = <SavedLink>[];
-      final mergedBySymbol = <String, SavedLink>{};
-      final existingBySymbol = <String, SavedLink>{
-        for (final item in links) if (item.symbol.trim().isNotEmpty) item.symbol.trim().toUpperCase(): item,
-      };
-      var invalid = 0;
-      var updatedCount = 0;
-      for (var i = 0; i < sheet.rows.length; i++) {
-        final row = sheet.rows[i];
-        String cell(int col) => row.length <= col ? '' : (row[col]?.value?.toString().trim() ?? '');
-        final name = cell(0), symbol = cell(1).toUpperCase();
-        final rawLbank = cell(2), rawTv = cell(3), rawFaraz = cell(4);
-        if (i == 0 && (name.contains('نام') || name.toLowerCase().contains('company') || symbol.contains('نماد') || symbol.toLowerCase().contains('symbol'))) continue;
-        final lbank = _optionalUrl(rawLbank), tv = _optionalUrl(rawTv), faraz = _optionalUrl(rawFaraz);
-        if (name.isEmpty || symbol.isEmpty ||
-            (rawLbank.isNotEmpty && lbank == null) ||
-            (rawTv.isNotEmpty && tv == null) ||
-            (rawFaraz.isNotEmpty && faraz == null)) { invalid++; continue; }
-        final current = mergedBySymbol[symbol] ?? existingBySymbol[symbol];
-        if (current == null) {
-          final item = SavedLink(id: 'import_${DateTime.now().microsecondsSinceEpoch}_$i', name: name, symbol: symbol, lbankUrl: lbank ?? '', tradingView: tv ?? '', faraz: faraz ?? '');
-          mergedBySymbol[symbol] = item;
-          additions.add(item);
-        } else {
-          mergedBySymbol[symbol] = current.copyWith(
-            name: name,
-            lbankUrl: lbank ?? current.lbankUrl,
-            tradingView: tv ?? current.tradingView,
-            faraz: faraz ?? current.faraz,
+      if (bytes == null || bytes.isEmpty) {
+        _say('فایل قابل خواندن نیست یا خالی است.');
+        return;
+      }
+
+      final result = ExcelImportService().importBytes(
+        bytes,
+        existingLinks: links,
+      );
+
+      if (result.linksToUpsert.isEmpty) {
+        _say(
+          'شرکت معتبری برای واردکردن پیدا نشد؛ '
+          '${result.invalidRowCount} ردیف نامعتبر بود.',
+        );
+        return;
+      }
+
+      setState(() {
+        for (final imported in result.linksToUpsert) {
+          final index = links.indexWhere(
+            (item) =>
+                item.symbol.trim().toUpperCase() ==
+                imported.symbol.trim().toUpperCase(),
           );
-          updatedCount++;
-        }
-      }
-      if (additions.isNotEmpty || mergedBySymbol.isNotEmpty) {
-        setState(() {
-          links.addAll(additions);
-          for (final entry in mergedBySymbol.entries) {
-            final index = links.indexWhere((item) => item.symbol.toUpperCase() == entry.key);
-            if (index >= 0) links[index] = entry.value;
+          if (index == -1) {
+            links.add(imported);
+          } else {
+            links[index] = imported;
           }
-        });
-        await _save();
-      }
-      _say('${additions.length} شرکت جدید اضافه شد؛ $updatedCount شرکت به‌روزرسانی و $invalid ردیف نامعتبر رد شد.');
-    } catch (error) { _say('خطا در خواندن فایل اکسل: $error'); }
+        }
+      });
+
+      await _save();
+      _say(
+        '${result.addedCount} شرکت جدید اضافه شد؛ '
+        '${result.updatedCount} شرکت به‌روزرسانی و '
+        '${result.invalidRowCount} ردیف نامعتبر رد شد.',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('LinkHub Excel import failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _say('خطا در خواندن فایل اکسل: $error');
+    }
   }
 
   Future<void> _export() async {

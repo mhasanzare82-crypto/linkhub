@@ -1,4 +1,4 @@
-import 'package:excel/excel.dart' as xls;
+import 'package:excel_community/excel_community.dart' as xls;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
