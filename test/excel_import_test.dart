@@ -29,17 +29,18 @@ void main() {
   group('ExcelImportService', () {
     test('imports a four-column sheet and reads the real TradingView hyperlink', () {
       final bytes = _workbookBytes(
-        headers: ['نام شرکت', 'نماد', 'لینک LBank', 'لینک TradingView'],
+        headers: ['نام شرکت', 'نماد', 'لینک البانک', 'لینک تریدینگ ویو'],
         rows: [
           [
             'Apple Inc.',
             'AAPL',
-            'https://www.lbank.com/trade/AAPL_USDT',
+            'https://www.lbank.com/futures/aaplusdt',
             'NASDAQ:AAPL',
           ],
         ],
         hyperlinks: {
-          'D2': 'https://www.tradingview.com/chart/?symbol=NASDAQ%3AAAPL',
+          'C2': 'https://www.lbank.com/futures/aaplusdt',
+          'D2': 'https://www.tradingview.com/chart/?symbol=NASDAQ:AAPL&utm_source=chatgpt.com',
         },
       );
 
@@ -55,8 +56,9 @@ void main() {
       expect(result.linksToUpsert.single.symbol, 'AAPL');
       expect(
         result.linksToUpsert.single.tradingView,
-        'https://www.tradingview.com/chart/?symbol=NASDAQ%3AAAPL',
+        'https://www.tradingview.com/chart/?symbol=NASDAQ:AAPL&utm_source=chatgpt.com',
       );
+      expect(result.linksToUpsert.single.lbankUrl, 'https://www.lbank.com/futures/aaplusdt');
       expect(result.linksToUpsert.single.faraz, isEmpty);
     });
 
