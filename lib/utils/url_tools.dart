@@ -39,10 +39,11 @@ String keyOf(String url) =>
     Uri.parse(url).replace(fragment: '').toString();
 
 String linkIdentity({
-  required String link,
+  String link = '',
   required String tradingView,
   required String faraz,
-}) => [link, tradingView, faraz]
+  String information = '',
+}) => [link, tradingView, faraz, information]
     .where((value) => value.isNotEmpty)
     .map(keyOf)
     .toSet()

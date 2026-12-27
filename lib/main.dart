@@ -1,18 +1,19 @@
 import 'dart:convert';
 
 import 'package:android_intent_plus/android_intent.dart';
-import 'package:excel/excel.dart' as xls;
+import 'package:excel_community/excel_community.dart' as xls;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import 'models/saved_link.dart';
 import 'pages/browser_page.dart';
+import 'services/excel_import_service.dart';
 import 'services/secure_credential_store.dart';
 import 'utils/url_tools.dart';
-import 'widgets/link_info_dialog.dart';
 
 void main() => runApp(const LinkHubApp());
 
@@ -126,15 +127,16 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
 
     final name = TextEditingController(text: old?.name ?? '');
-    final link = TextEditingController(text: old?.link ?? '');
+    final symbol = TextEditingController(text: old?.symbol ?? '');
     final tv = TextEditingController(text: old?.tradingView ?? '');
     final faraz = TextEditingController(text: old?.faraz ?? '');
+    final lbank = TextEditingController(text: old?.lbankUrl ?? '');
 
-    final mainUser = TextEditingController(
-      text: storedCredentials['main']?.username ?? '',
+    final lbankUser = TextEditingController(
+      text: storedCredentials['lbank']?.username ?? '',
     );
-    final mainPass = TextEditingController(
-      text: storedCredentials['main']?.password ?? '',
+    final lbankPass = TextEditingController(
+      text: storedCredentials['lbank']?.password ?? '',
     );
     final tvUser = TextEditingController(
       text: storedCredentials['tradingView']?.username ?? '',
@@ -165,11 +167,14 @@ class _HomePageState extends State<HomePage> {
                   decoration: const InputDecoration(labelText: 'نام لینک'),
                 ),
                 const SizedBox(height: 8),
-                _urlField(link, 'لینک اصلی'),
+                TextField(controller: symbol, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'نماد (Symbol)')),
+                const SizedBox(height: 8),
+                _urlField(lbank, 'لینک LBank'),
                 const SizedBox(height: 8),
                 _urlField(tv, 'لینک TradingView'),
                 const SizedBox(height: 8),
                 _urlField(faraz, 'لینک Faraz'),
+                const SizedBox(height: 8),
                 const Divider(height: 28),
                 const Align(
                   alignment: Alignment.centerRight,
@@ -179,7 +184,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                _credentialFields('لینک اصلی', mainUser, mainPass),
+                _credentialFields('LBank', lbankUser, lbankPass),
                 _credentialFields('TradingView', tvUser, tvPass),
                 _credentialFields('Faraz', farazUser, farazPass),
                 const SizedBox(height: 4),
@@ -198,15 +203,15 @@ class _HomePageState extends State<HomePage> {
           ),
           FilledButton(
             onPressed: () {
-              final a = _optionalUrl(link.text);
-              final b = _optionalUrl(tv.text);
+                      final b = _optionalUrl(tv.text);
               final c = _optionalUrl(faraz.text);
-              final bad = (link.text.trim().isNotEmpty && a == null) ||
-                  (tv.text.trim().isNotEmpty && b == null) ||
-                  (faraz.text.trim().isNotEmpty && c == null);
+              final d = _optionalUrl(lbank.text);
+              final bad = (tv.text.trim().isNotEmpty && b == null) ||
+                  (faraz.text.trim().isNotEmpty && c == null) ||
+                  (lbank.text.trim().isNotEmpty && d == null);
               if (name.text.trim().isEmpty ||
                   bad ||
-                  (a == null && b == null && c == null)) {
+                  (b == null && c == null && d == null)) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(
                     content: Text(
@@ -220,16 +225,17 @@ class _HomePageState extends State<HomePage> {
               final updated = SavedLink(
                 id: id,
                 name: name.text.trim(),
-                link: a ?? '',
+                symbol: symbol.text.trim().toUpperCase(),
+                lbankUrl: d ?? '',
                 tradingView: b ?? '',
                 faraz: c ?? '',
                 isPinned: old?.isPinned ?? false,
                 accent: old?.accent ?? LinkAccent.green,
               );
               final credentials = <String, SiteCredentials>{
-                'main': SiteCredentials(
-                  username: mainUser.text.trim(),
-                  password: mainPass.text,
+                'lbank': SiteCredentials(
+                  username: lbankUser.text.trim(),
+                  password: lbankPass.text,
                 ),
                 'tradingView': SiteCredentials(
                   username: tvUser.text.trim(),
@@ -252,26 +258,17 @@ class _HomePageState extends State<HomePage> {
     );
 
     for (final controller in [
-      name, link, tv, faraz,
-      mainUser, mainPass, tvUser, tvPass, farazUser, farazPass,
+      name, symbol, tv, faraz, lbank,
+      lbankUser, lbankPass, tvUser, tvPass, farazUser, farazPass,
     ]) {
       controller.dispose();
     }
 
     if (result == null || !mounted) return;
 
-    final identity = linkIdentity(
-      link: result.link.link,
-      tradingView: result.link.tradingView,
-      faraz: result.link.faraz,
-    );
-    final duplicate = links.any((item) =>
-        item.id != id &&
-        linkIdentity(
-          link: item.link,
-          tradingView: item.tradingView,
-          faraz: item.faraz,
-        ) == identity);
+    final symbolValue = result.link.symbol.trim().toUpperCase();
+    final duplicate = symbolValue.isNotEmpty && links.any((item) =>
+        item.id != id && item.symbol.trim().toUpperCase() == symbolValue);
     if (duplicate) {
       _say('این مجموعه آدرس قبلاً ذخیره شده است.');
       return;
@@ -388,18 +385,6 @@ class _HomePageState extends State<HomePage> {
     await _save();
   }
 
-  Future<void> _showInfo(SavedLink item) async {
-    final credentials = await credentialStore.read(item.id);
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => LinkInfoDialog(
-        link: item,
-        credentials: credentials,
-      ),
-    );
-  }
-
   Future<void> _chooseBrowser(String url, String site) async {
     if (url.isEmpty) {
       _say('برای $site هنوز لینکی ثبت نشده است.');
@@ -471,83 +456,54 @@ class _HomePageState extends State<HomePage> {
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['xlsx'],
+        allowMultiple: false,
         withData: true,
       );
       if (picked == null) return;
-      final bytes = picked.files.single.bytes;
-      if (bytes == null) {
-        _say('فایل قابل خواندن نیست.');
-        return;
-      }
-      final workbook = xls.Excel.decodeBytes(bytes);
-      if (workbook.tables.isEmpty) {
-        _say('فایل اکسل خالی است.');
-        return;
-      }
-      final sheet = workbook.tables.values.first;
-      final known = links.map((item) => linkIdentity(
-        link: item.link,
-        tradingView: item.tradingView,
-        faraz: item.faraz,
-      )).toSet();
-      final added = <SavedLink>[];
-      var invalid = 0;
-      var duplicates = 0;
 
-      for (var i = 0; i < sheet.rows.length; i++) {
-        final row = sheet.rows[i];
-        String cell(int col) => row.length <= col
-            ? ''
-            : (row[col]?.value?.toString().trim() ?? '');
-        final rawLink = cell(0);
-        final rawName = cell(1);
-        final rawTv = cell(2);
-        final rawFaraz = cell(3);
-        if (i == 0 &&
-            (rawLink.toLowerCase().contains('link') ||
-                rawLink.contains('لینک') ||
-                rawName.contains('نام'))) {
-          continue;
-        }
-        final a = _optionalUrl(rawLink);
-        final b = _optionalUrl(rawTv);
-        final c = _optionalUrl(rawFaraz);
-        final bad = (rawLink.isNotEmpty && a == null) ||
-            (rawTv.isNotEmpty && b == null) ||
-            (rawFaraz.isNotEmpty && c == null);
-        if (rawName.isEmpty ||
-            bad ||
-            (a == null && b == null && c == null)) {
-          invalid++;
-          continue;
-        }
-        final item = SavedLink(
-          id: 'import_${DateTime.now().microsecondsSinceEpoch}_$i',
-          name: rawName,
-          link: a ?? '',
-          tradingView: b ?? '',
-          faraz: c ?? '',
-        );
-        final identity = linkIdentity(
-          link: item.link,
-          tradingView: item.tradingView,
-          faraz: item.faraz,
-        );
-        if (known.add(identity)) {
-          added.add(item);
-        } else {
-          duplicates++;
-        }
+      final bytes = picked.files.single.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        _say('فایل قابل خواندن نیست یا خالی است.');
+        return;
       }
-      if (added.isNotEmpty) {
-        setState(() => links.addAll(added));
-        await _save();
-      }
-      _say(
-        '${added.length} لینک اضافه شد؛ '
-        '$duplicates تکراری و $invalid ردیف نامعتبر نادیده گرفته شد.',
+
+      final result = ExcelImportService().importBytes(
+        bytes,
+        existingLinks: links,
       );
-    } catch (error) {
+
+      if (result.linksToUpsert.isEmpty) {
+        _say(
+          'شرکت معتبری برای واردکردن پیدا نشد؛ '
+          '${result.invalidRowCount} ردیف نامعتبر بود.',
+        );
+        return;
+      }
+
+      setState(() {
+        for (final imported in result.linksToUpsert) {
+          final index = links.indexWhere(
+            (item) =>
+                item.symbol.trim().toUpperCase() ==
+                imported.symbol.trim().toUpperCase(),
+          );
+          if (index == -1) {
+            links.add(imported);
+          } else {
+            links[index] = imported;
+          }
+        }
+      });
+
+      await _save();
+      _say(
+        '${result.addedCount} شرکت جدید اضافه شد؛ '
+        '${result.updatedCount} شرکت به‌روزرسانی و '
+        '${result.invalidRowCount} ردیف نامعتبر رد شد.',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('LinkHub Excel import failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       _say('خطا در خواندن فایل اکسل: $error');
     }
   }
@@ -569,20 +525,27 @@ class _HomePageState extends State<HomePage> {
         throw StateError('تنظیم برگه پیش‌فرض فایل اکسل ناموفق بود.');
       }
 
-      // Keep the first row as data: the requested export has no column header.
+      // The first row defines the meaning and order of the exported columns.
+      sheet.appendRow([
+        xls.TextCellValue('نام شرکت'),
+        xls.TextCellValue('نماد'),
+        xls.TextCellValue('لینک LBank'),
+        xls.TextCellValue('لینک TradingView'),
+        xls.TextCellValue('لینک Faraz'),
+      ]);
+
       var exportedRows = 0;
       for (final item in links) {
-        final hasData = item.name.trim().isNotEmpty ||
-            item.link.trim().isNotEmpty ||
-            item.tradingView.trim().isNotEmpty ||
-            item.faraz.trim().isNotEmpty;
+        final hasData = item.name.trim().isNotEmpty || item.symbol.trim().isNotEmpty || item.lbankUrl.trim().isNotEmpty || item.tradingView.trim().isNotEmpty || item.faraz.trim().isNotEmpty;
         if (!hasData) continue;
 
+        // A null cell is intentionally left blank in the generated workbook.
         sheet.appendRow([
-          xls.TextCellValue(item.link),
-          xls.TextCellValue(item.name),
-          xls.TextCellValue(item.tradingView),
-          xls.TextCellValue(item.faraz),
+          item.name.trim().isEmpty ? null : xls.TextCellValue(item.name),
+          item.symbol.trim().isEmpty ? null : xls.TextCellValue(item.symbol),
+          item.lbankUrl.trim().isEmpty ? null : xls.TextCellValue(item.lbankUrl),
+          item.tradingView.trim().isEmpty ? null : xls.TextCellValue(item.tradingView),
+          item.faraz.trim().isEmpty ? null : xls.TextCellValue(item.faraz),
         ]);
         exportedRows++;
       }
@@ -614,6 +577,20 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _clearBrowserCache() async {
+    try {
+      await WebViewController().clearCache();
+      await WebViewController().clearLocalStorage();
+      _say('کش مرورگر داخلی پاک شد.');
+    } catch (error) {
+      _say('پاک‌کردن کش ناموفق بود: $error');
+    }
+  }
+
+  void _openAdvancedSearch() {
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AdvancedSearchPage(links: List.unmodifiable(links), onOpen: _chooseBrowser)));
+  }
+
   void _settings() {
     Navigator.push(
       context,
@@ -622,6 +599,7 @@ class _HomePageState extends State<HomePage> {
           count: links.length,
           onImport: _import,
           onExport: _export,
+          onClearCache: _clearBrowserCache,
         ),
       ),
     );
@@ -629,9 +607,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _brandButton({
     required String tooltip,
-    required String domain,
-    required String fallback,
-    required Color fallbackColor,
+    required String label,
+    required Color labelColor,
     required VoidCallback onPressed,
   }) => IconButton(
     tooltip: tooltip,
@@ -646,17 +623,12 @@ class _HomePageState extends State<HomePage> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFFE5E9EF)),
       ),
-      child: Image.network(
-        'https://www.google.com/s2/favicons?domain=$domain&sz=64',
-        width: 20,
-        height: 20,
-        errorBuilder: (_, _, _) => Text(
-          fallback,
-          style: TextStyle(
-            color: fallbackColor,
-            fontWeight: FontWeight.w800,
-            fontSize: 11,
-          ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: labelColor,
+          fontWeight: FontWeight.w800,
+          fontSize: 12,
         ),
       ),
     ),
@@ -681,11 +653,16 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            item.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (item.symbol.isNotEmpty)
+                Text(item.symbol, textDirection: TextDirection.ltr,
+                  style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+            ],
           ),
         ),
         IconButton(
@@ -727,23 +704,21 @@ class _HomePageState extends State<HomePage> {
         ),
         _brandButton(
           tooltip: 'بازکردن TradingView',
-          domain: 'tradingview.com',
-          fallback: 'TV',
-          fallbackColor: const Color(0xFF2962FF),
+          label: 'T',
+          labelColor: const Color(0xFF2962FF),
           onPressed: () => _chooseBrowser(item.tradingView, 'TradingView'),
         ),
         _brandButton(
           tooltip: 'بازکردن Faraz',
-          domain: 'faraz.io',
-          fallback: 'F',
-          fallbackColor: const Color(0xFF16836D),
+          label: 'F',
+          labelColor: const Color(0xFF16836D),
           onPressed: () => _chooseBrowser(item.faraz, 'Faraz'),
         ),
-        IconButton(
-          tooltip: 'اطلاعات لینک',
-          visualDensity: VisualDensity.compact,
-          onPressed: () => _showInfo(item),
-          icon: const Icon(Icons.info_outline, size: 20),
+        _brandButton(
+          tooltip: 'بازکردن LBank',
+          label: 'L',
+          labelColor: const Color(0xFF8E44AD),
+          onPressed: () => _chooseBrowser(item.lbankUrl, 'LBank'),
         ),
         PopupMenuButton<String>(
           tooltip: 'گزینه‌ها',
@@ -764,11 +739,9 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text(
-        'LinkHub',
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
+      title: const Text('LinkHub', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [
+        IconButton(tooltip: 'جستجوی پیشرفته', onPressed: _openAdvancedSearch, icon: const Icon(Icons.manage_search)),
         IconButton(
           tooltip: 'تنظیمات',
           onPressed: _settings,
@@ -842,6 +815,258 @@ class _HomePageState extends State<HomePage> {
   );
 }
 
+class AdvancedSearchPage extends StatefulWidget {
+  const AdvancedSearchPage({super.key, required this.links, required this.onOpen});
+  final List<SavedLink> links;
+  final Future<void> Function(String url, String site) onOpen;
+
+  @override
+  State<AdvancedSearchPage> createState() => _AdvancedSearchPageState();
+}
+
+class _AdvancedSearchPageState extends State<AdvancedSearchPage> {
+  final query = TextEditingController();
+
+  String get _term => query.text.trim();
+
+  List<SavedLink> get results {
+    final term = _term.toLowerCase();
+    if (term.isEmpty) return const [];
+    return widget.links.where((item) {
+      final values = [
+        item.name,
+        item.symbol,
+        item.lbankUrl,
+        item.tradingView,
+        item.faraz,
+      ];
+      return values.any((value) => value.toLowerCase().contains(term));
+    }).toList();
+  }
+
+  Widget _highlightedText(
+    String value, {
+    TextStyle? style,
+    TextDirection? textDirection,
+    int? maxLines,
+  }) {
+    final term = _term;
+    if (term.isEmpty || value.isEmpty) {
+      return Text(
+        value,
+        style: style,
+        textDirection: textDirection,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      );
+    }
+
+    final expression = RegExp(RegExp.escape(term), caseSensitive: false);
+    final matches = expression.allMatches(value);
+    if (matches.isEmpty) {
+      return Text(
+        value,
+        style: style,
+        textDirection: textDirection,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      );
+    }
+
+    final spans = <TextSpan>[];
+    var cursor = 0;
+    for (final match in matches) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: value.substring(cursor, match.start)));
+      }
+      spans.add(TextSpan(
+        text: value.substring(match.start, match.end),
+        style: const TextStyle(
+          backgroundColor: Color(0xFFFFE08A),
+          color: Color(0xFF5C4100),
+          fontWeight: FontWeight.w800,
+        ),
+      ));
+      cursor = match.end;
+    }
+    if (cursor < value.length) {
+      spans.add(TextSpan(text: value.substring(cursor)));
+    }
+
+    return Text.rich(
+      TextSpan(style: style, children: spans),
+      textDirection: textDirection,
+      maxLines: maxLines,
+      overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
+    );
+  }
+
+  List<String> _matchedFields(SavedLink item) {
+    final term = _term.toLowerCase();
+    final fields = <String>[];
+    if (item.name.toLowerCase().contains(term)) fields.add('نام شرکت');
+    if (item.symbol.toLowerCase().contains(term)) fields.add('نماد');
+    if (item.lbankUrl.toLowerCase().contains(term)) fields.add('LBank');
+    if (item.tradingView.toLowerCase().contains(term)) fields.add('TradingView');
+    if (item.faraz.toLowerCase().contains(term)) fields.add('Faraz');
+    return fields;
+  }
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final term = _term;
+    final matches = results;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('جستجوی پیشرفته')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: query,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'نام شرکت، نماد یا بخشی از لینک را جستجو کن',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  tooltip: 'پاک‌کردن جستجو',
+                  onPressed: () {
+                    query.clear();
+                    setState(() {});
+                  },
+                  icon: const Icon(Icons.clear),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+          if (term.isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 10),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${matches.length} نتیجه برای «$term»',
+                  style: const TextStyle(
+                    color: Color(0xFF315B9A),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: term.isEmpty
+                ? const Center(
+                    child: Text('عبارت موردنظر را وارد کن تا نتایج نمایش داده شوند.'),
+                  )
+                : matches.isEmpty
+                    ? const Center(child: Text('نتیجه‌ای پیدا نشد.'))
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                        itemCount: matches.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final item = matches[index];
+                          final matchedFields = _matchedFields(item);
+                          return Card(
+                            color: const Color(0xFFEAF2FF),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: const BorderSide(
+                                color: Color(0xFF7AA7E8),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _highlightedText(
+                                    item.name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                    ),
+                                    maxLines: 2,
+                                  ),
+                                  if (item.symbol.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: _highlightedText(
+                                        item.symbol,
+                                        textDirection: TextDirection.ltr,
+                                        style: const TextStyle(
+                                          color: Colors.blueGrey,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'مطابقت در: ${matchedFields.join('، ')}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF315B9A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    children: [
+                                      if (item.lbankUrl.isNotEmpty)
+                                        TextButton.icon(
+                                          onPressed: () => widget.onOpen(
+                                            item.lbankUrl,
+                                            'LBank',
+                                          ),
+                                          icon: const Text('L'),
+                                          label: const Text('LBank'),
+                                        ),
+                                      if (item.tradingView.isNotEmpty)
+                                        TextButton.icon(
+                                          onPressed: () => widget.onOpen(
+                                            item.tradingView,
+                                            'TradingView',
+                                          ),
+                                          icon: const Text('T'),
+                                          label: const Text('TradingView'),
+                                        ),
+                                      if (item.faraz.isNotEmpty)
+                                        TextButton.icon(
+                                          onPressed: () => widget.onOpen(
+                                            item.faraz,
+                                            'Faraz',
+                                          ),
+                                          icon: const Text('F'),
+                                          label: const Text('Faraz'),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ColorMenuItem extends StatelessWidget {
   const _ColorMenuItem({required this.color, required this.label});
   final Color color;
@@ -870,11 +1095,13 @@ class SettingsPage extends StatelessWidget {
     required this.count,
     required this.onImport,
     required this.onExport,
+    required this.onClearCache,
   });
 
   final int count;
   final Future<void> Function() onImport;
   final Future<void> Function() onExport;
+  final Future<void> Function() onClearCache;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -890,15 +1117,27 @@ class SettingsPage extends StatelessWidget {
         _SettingTile(
           icon: Icons.file_upload_outlined,
           title: 'واردکردن از فایل Excel',
-          subtitle: 'لینک | نام لینک | trading view | Faraz',
+          subtitle: 'نام شرکت | نماد | لینک LBank | لینک TradingView | لینک Faraz',
           onTap: onImport,
         ),
         const SizedBox(height: 8),
         _SettingTile(
           icon: Icons.file_download_outlined,
           title: 'خروجی گرفتن در فایل Excel',
-          subtitle: 'خروجی XLSX؛ اطلاعات ورود در فایل صادر نمی‌شود',
+          subtitle: 'نام شرکت | نماد | لینک LBank | لینک TradingView | لینک Faraz؛ اطلاعات ورود صادر نمی‌شود',
           onTap: onExport,
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          'حافظه برنامه',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
+        const SizedBox(height: 10),
+        _SettingTile(
+          icon: Icons.cleaning_services_outlined,
+          title: 'حذف کش برنامه',
+          subtitle: 'پاک‌کردن فایل‌های موقت و داده‌های ذخیره‌شده مرورگر داخلی',
+          onTap: onClearCache,
         ),
         const SizedBox(height: 24),
         const Text(
