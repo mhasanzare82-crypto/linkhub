@@ -162,6 +162,7 @@ class ExcelImportService {
     if (const {
       'لینکالبانک',
       'لینکلبانک',
+      'لینکلbank',
       'لینکبانک',
       'lbank',
       'lbankurl',
@@ -172,6 +173,7 @@ class ExcelImportService {
     }
     if (const {
       'لینکتریدینگویو',
+      'لینکtradingview',
       'tradingview',
       'tradingviewurl',
       'tradingviewlink',
@@ -183,6 +185,7 @@ class ExcelImportService {
     }
     if (const {
       'لینکفراز',
+      'لینکfaraz',
       'faraz',
       'farazurl',
       'farazlink',
@@ -203,7 +206,7 @@ class ExcelImportService {
 
   String _cellValueText(xls.CellValue? value) {
     if (value is xls.TextCellValue) {
-      return value.value.toPlainText();
+      return value.value.toString();
     }
     if (value is xls.FormulaCellValue) {
       return _cellValueText(value.cachedValue);

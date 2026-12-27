@@ -27,7 +27,7 @@ void main() {
     final rows = decoded.tables['شرکت‌ها']!.rows;
     String? cellText(xls.Data? cell) {
       final value = cell?.value;
-      if (value is xls.TextCellValue) return value.value.toPlainText();
+      if (value is xls.TextCellValue) return value.value.toString();
       return value?.toString();
     }
     expect(rows, hasLength(2));
