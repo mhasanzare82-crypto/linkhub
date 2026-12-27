@@ -815,70 +815,245 @@ class AdvancedSearchPage extends StatefulWidget {
 
 class _AdvancedSearchPageState extends State<AdvancedSearchPage> {
   final query = TextEditingController();
-  String get _term => query.text.trim().toLowerCase();
+
+  String get _term => query.text.trim();
 
   List<SavedLink> get results {
-    final term = _term;
-    if (term.isEmpty) return widget.links;
+    final term = _term.toLowerCase();
+    if (term.isEmpty) return const [];
     return widget.links.where((item) {
-      final values = [item.name, item.symbol, item.lbankUrl, item.tradingView, item.faraz];
+      final values = [
+        item.name,
+        item.symbol,
+        item.lbankUrl,
+        item.tradingView,
+        item.faraz,
+      ];
       return values.any((value) => value.toLowerCase().contains(term));
     }).toList();
   }
 
-  @override
-  void dispose() { query.dispose(); super.dispose(); }
+  Widget _highlightedText(
+    String value, {
+    TextStyle? style,
+    TextDirection? textDirection,
+    int? maxLines,
+  }) {
+    final term = _term;
+    if (term.isEmpty || value.isEmpty) {
+      return Text(
+        value,
+        style: style,
+        textDirection: textDirection,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      );
+    }
+
+    final expression = RegExp(RegExp.escape(term), caseSensitive: false);
+    final matches = expression.allMatches(value);
+    if (matches.isEmpty) {
+      return Text(
+        value,
+        style: style,
+        textDirection: textDirection,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      );
+    }
+
+    final spans = <TextSpan>[];
+    var cursor = 0;
+    for (final match in matches) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: value.substring(cursor, match.start)));
+      }
+      spans.add(TextSpan(
+        text: value.substring(match.start, match.end),
+        style: const TextStyle(
+          backgroundColor: Color(0xFFFFE08A),
+          color: Color(0xFF5C4100),
+          fontWeight: FontWeight.w800,
+        ),
+      ));
+      cursor = match.end;
+    }
+    if (cursor < value.length) {
+      spans.add(TextSpan(text: value.substring(cursor)));
+    }
+
+    return Text.rich(
+      TextSpan(style: style, children: spans),
+      textDirection: textDirection,
+      maxLines: maxLines,
+      overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
+    );
+  }
+
+  List<String> _matchedFields(SavedLink item) {
+    final term = _term.toLowerCase();
+    final fields = <String>[];
+    if (item.name.toLowerCase().contains(term)) fields.add('نام شرکت');
+    if (item.symbol.toLowerCase().contains(term)) fields.add('نماد');
+    if (item.lbankUrl.toLowerCase().contains(term)) fields.add('LBank');
+    if (item.tradingView.toLowerCase().contains(term)) fields.add('TradingView');
+    if (item.faraz.toLowerCase().contains(term)) fields.add('Faraz');
+    return fields;
+  }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('جستجوی پیشرفته')),
-    body: Column(children: [
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: TextField(
-          controller: query,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: 'نام شرکت، نماد یا بخشی از لینک را جستجو کن',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: IconButton(
-              tooltip: 'پاک‌کردن جستجو',
-              onPressed: () { query.clear(); setState(() {}); },
-              icon: const Icon(Icons.clear),
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final term = _term;
+    final matches = results;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('جستجوی پیشرفته')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: query,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'نام شرکت، نماد یا بخشی از لینک را جستجو کن',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  tooltip: 'پاک‌کردن جستجو',
+                  onPressed: () {
+                    query.clear();
+                    setState(() {});
+                  },
+                  icon: const Icon(Icons.clear),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
-        ),
-      ),
-      Expanded(
-        child: results.isEmpty
-          ? const Center(child: Text('نتیجه‌ای پیدا نشد.'))
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-              itemCount: results.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final item = results[index];
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text(item.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      if (item.symbol.isNotEmpty) Text(item.symbol, textDirection: TextDirection.ltr),
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 8, runSpacing: 4, children: [
-                        if (item.lbankUrl.isNotEmpty) TextButton.icon(onPressed: () => widget.onOpen(item.lbankUrl, 'LBank'), icon: const Text('L'), label: const Text('LBank')),
-                        if (item.tradingView.isNotEmpty) TextButton.icon(onPressed: () => widget.onOpen(item.tradingView, 'TradingView'), icon: const Text('T'), label: const Text('TradingView')),
-                        if (item.faraz.isNotEmpty) TextButton.icon(onPressed: () => widget.onOpen(item.faraz, 'Faraz'), icon: const Text('F'), label: const Text('Faraz')),
-                      ]),
-                    ]),
+          if (term.isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 10),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${matches.length} نتیجه برای «$term»',
+                  style: const TextStyle(
+                    color: Color(0xFF315B9A),
+                    fontWeight: FontWeight.w700,
                   ),
-                );
-              },
+                ),
+              ),
             ),
+          Expanded(
+            child: term.isEmpty
+                ? const Center(
+                    child: Text('عبارت موردنظر را وارد کن تا نتایج نمایش داده شوند.'),
+                  )
+                : matches.isEmpty
+                    ? const Center(child: Text('نتیجه‌ای پیدا نشد.'))
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                        itemCount: matches.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final item = matches[index];
+                          final matchedFields = _matchedFields(item);
+                          return Card(
+                            color: const Color(0xFFEAF2FF),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: const BorderSide(
+                                color: Color(0xFF7AA7E8),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _highlightedText(
+                                    item.name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                    ),
+                                    maxLines: 2,
+                                  ),
+                                  if (item.symbol.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: _highlightedText(
+                                        item.symbol,
+                                        textDirection: TextDirection.ltr,
+                                        style: const TextStyle(
+                                          color: Colors.blueGrey,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'مطابقت در: ${matchedFields.join('، ')}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF315B9A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    children: [
+                                      if (item.lbankUrl.isNotEmpty)
+                                        TextButton.icon(
+                                          onPressed: () => widget.onOpen(
+                                            item.lbankUrl,
+                                            'LBank',
+                                          ),
+                                          icon: const Text('L'),
+                                          label: const Text('LBank'),
+                                        ),
+                                      if (item.tradingView.isNotEmpty)
+                                        TextButton.icon(
+                                          onPressed: () => widget.onOpen(
+                                            item.tradingView,
+                                            'TradingView',
+                                          ),
+                                          icon: const Text('T'),
+                                          label: const Text('TradingView'),
+                                        ),
+                                      if (item.faraz.isNotEmpty)
+                                        TextButton.icon(
+                                          onPressed: () => widget.onOpen(
+                                            item.faraz,
+                                            'Faraz',
+                                          ),
+                                          icon: const Text('F'),
+                                          label: const Text('Faraz'),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
       ),
-    ]),
-  );
+    );
+  }
 }
 
 class _ColorMenuItem extends StatelessWidget {
