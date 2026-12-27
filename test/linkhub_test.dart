@@ -92,4 +92,20 @@ void main() {
     expect(restored.isPinned, isTrue);
     expect(restored.accent, LinkAccent.purple);
   });
+  test('company symbol and LBank URL survive local serialization', () {
+    final item = SavedLink(
+      id: 'company-1',
+      name: 'Bitcoin',
+      symbol: 'BTC',
+      lbankUrl: 'https://www.lbank.com/futures/BTC',
+      tradingView: 'https://www.tradingview.com/chart',
+      faraz: 'https://faraz.io',
+    );
+    final restored = SavedLink.fromJson(item.toJson(), fallbackId: 'fallback');
+    expect(restored.symbol, 'BTC');
+    expect(restored.lbankUrl, 'https://www.lbank.com/futures/BTC');
+    expect(restored.tradingView, item.tradingView);
+    expect(restored.faraz, item.faraz);
+  });
+
 }
