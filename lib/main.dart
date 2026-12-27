@@ -635,7 +635,7 @@ class _HomePageState extends State<HomePage> {
   );
 
   Widget _linkCard(SavedLink item) => Container(
-    padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 4),
+    padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 8, 2),
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(12),
@@ -645,23 +645,43 @@ class _HomePageState extends State<HomePage> {
       children: [
         Container(
           width: 4,
-          height: 34,
+          height: 32,
           decoration: BoxDecoration(
             color: item.accent.color,
             borderRadius: BorderRadius.circular(4),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         Expanded(
           child: Column(
+            textDirection: TextDirection.ltr,
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
               if (item.symbol.isNotEmpty)
-                Text(item.symbol, textDirection: TextDirection.ltr,
-                  style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+                Text(
+                  item.symbol,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.left,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              Text(
+                item.name,
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.blueGrey,
+                ),
+              ),
             ],
           ),
         ),
@@ -805,7 +825,7 @@ class _HomePageState extends State<HomePage> {
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
                       itemCount: orderedLinks.length,
                       separatorBuilder: (_, _) =>
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 4),
                       itemBuilder: (_, index) =>
                           _linkCard(orderedLinks[index]),
                     ),
