@@ -34,7 +34,7 @@ void main() {
     expect(rows[0].map((cell) => cellText(cell)).toList(), [
       'نام شرکت', 'نماد', 'لینک LBank', 'لینک TradingView', 'لینک Faraz',
     ]);
-    expect(rows[1].map((cell) => cell?.value?.toString()).toList(), [
+    expect(rows[1].map((cell) => cellText(cell)).toList(), [
       'Bitcoin', 'BTC', 'https://www.lbank.com', null, 'https://faraz.io',
     ]);
   });
