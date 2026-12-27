@@ -126,9 +126,10 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
 
     final name = TextEditingController(text: old?.name ?? '');
+    final symbol = TextEditingController(text: old?.symbol ?? '');
     final tv = TextEditingController(text: old?.tradingView ?? '');
     final faraz = TextEditingController(text: old?.faraz ?? '');
-    final information = TextEditingController(text: old?.information ?? '');
+    final lbank = TextEditingController(text: old?.lbankUrl ?? '');
 
     final tvUser = TextEditingController(
       text: storedCredentials['tradingView']?.username ?? '',
@@ -159,11 +160,14 @@ class _HomePageState extends State<HomePage> {
                   decoration: const InputDecoration(labelText: 'نام لینک'),
                 ),
                 const SizedBox(height: 8),
+                TextField(controller: symbol, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'نماد (Symbol)')),
+                const SizedBox(height: 8),
+                _urlField(lbank, 'لینک LBank'),
+                const SizedBox(height: 8),
                 _urlField(tv, 'لینک TradingView'),
                 const SizedBox(height: 8),
                 _urlField(faraz, 'لینک Faraz'),
                 const SizedBox(height: 8),
-                _urlField(information, 'لینک Information'),
                 const Divider(height: 28),
                 const Align(
                   alignment: Alignment.centerRight,
@@ -193,10 +197,10 @@ class _HomePageState extends State<HomePage> {
             onPressed: () {
                       final b = _optionalUrl(tv.text);
               final c = _optionalUrl(faraz.text);
-              final d = _optionalUrl(information.text);
+              final d = _optionalUrl(lbank.text);
               final bad = (tv.text.trim().isNotEmpty && b == null) ||
                   (faraz.text.trim().isNotEmpty && c == null) ||
-                  (information.text.trim().isNotEmpty && d == null);
+                  (lbank.text.trim().isNotEmpty && d == null);
               if (name.text.trim().isEmpty ||
                   bad ||
                   (b == null && c == null && d == null)) {
@@ -213,9 +217,10 @@ class _HomePageState extends State<HomePage> {
               final updated = SavedLink(
                 id: id,
                 name: name.text.trim(),
+                symbol: symbol.text.trim().toUpperCase(),
+                lbankUrl: d ?? '',
                 tradingView: b ?? '',
                 faraz: c ?? '',
-                information: d ?? '',
                 isPinned: old?.isPinned ?? false,
                 accent: old?.accent ?? LinkAccent.green,
               );
@@ -241,7 +246,7 @@ class _HomePageState extends State<HomePage> {
     );
 
     for (final controller in [
-      name, tv, faraz, information,
+      name, symbol, tv, faraz, lbank,
       tvUser, tvPass, farazUser, farazPass,
     ]) {
       controller.dispose();
@@ -445,102 +450,58 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _import() async {
     try {
-      final picked = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['xlsx'],
-        withData: true,
-      );
+      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['xlsx'], withData: true);
       if (picked == null) return;
       final bytes = picked.files.single.bytes;
-      if (bytes == null) {
-        _say('فایل قابل خواندن نیست.');
-        return;
-      }
+      if (bytes == null) { _say('فایل قابل خواندن نیست.'); return; }
       final workbook = xls.Excel.decodeBytes(bytes);
-      if (workbook.tables.isEmpty) {
-        _say('فایل اکسل خالی است.');
-        return;
-      }
+      if (workbook.tables.isEmpty) { _say('فایل اکسل خالی است.'); return; }
       final sheet = workbook.tables.values.first;
-      final known = links.map((item) => linkIdentity(
-        tradingView: item.tradingView,
-        faraz: item.faraz,
-        information: item.information,
-      )).toSet();
-      final added = <SavedLink>[];
+      final additions = <SavedLink>[];
+      final mergedBySymbol = <String, SavedLink>{};
+      final existingBySymbol = <String, SavedLink>{
+        for (final item in links) if (item.symbol.trim().isNotEmpty) item.symbol.trim().toUpperCase(): item,
+      };
       var invalid = 0;
-      var duplicates = 0;
-
+      var updatedCount = 0;
       for (var i = 0; i < sheet.rows.length; i++) {
         final row = sheet.rows[i];
-        String cell(int col) => row.length <= col
-            ? ''
-            : (row[col]?.value?.toString().trim() ?? '');
-        final first = cell(0);
-        final second = cell(1);
-        final third = cell(2);
-        final fourth = cell(3);
-        final fifth = cell(4);
-        final hasHeader = i == 0 &&
-            (first.contains('نام') ||
-                first.toLowerCase().contains('name') ||
-                second.contains('لینک') ||
-                second.toLowerCase().contains('link'));
-        if (hasHeader) continue;
-
-        // Current format: name, TradingView, Faraz, Information.
-        // Legacy exports with a main URL are accepted, but that column is ignored.
-        final headerText = sheet.rows.isNotEmpty
-            ? sheet.rows.first.map((cell) => cell?.value?.toString() ?? '').join('|')
-            : '';
-        final hasMainLinkColumn = headerText.contains('لینک اصلی');
-        final hasNameFirst = first.contains('نام') ||
-            first.toLowerCase().contains('name');
-        final rawName = hasNameFirst ? first : (hasMainLinkColumn ? second : first);
-        final rawTv = hasMainLinkColumn ? third : second;
-        final rawFaraz = hasMainLinkColumn ? fourth : third;
-        final rawInformation = hasMainLinkColumn ? fifth : fourth;
-        final b = _optionalUrl(rawTv);
-        final c = _optionalUrl(rawFaraz);
-        final d = _optionalUrl(rawInformation);
-        final bad = (rawTv.isNotEmpty && b == null) ||
-            (rawFaraz.isNotEmpty && c == null) ||
-            (rawInformation.isNotEmpty && d == null);
-        if (rawName.isEmpty ||
-            bad ||
-            (b == null && c == null && d == null)) {
-          invalid++;
-          continue;
-        }
-        final item = SavedLink(
-          id: 'import_${DateTime.now().microsecondsSinceEpoch}_$i',
-          name: rawName,
-          tradingView: b ?? '',
-          faraz: c ?? '',
-          information: d ?? '',
-        );
-        final identity = linkIdentity(
-          tradingView: item.tradingView,
-          faraz: item.faraz,
-          information: item.information,
-        );
-        if (known.add(identity)) {
-          added.add(item);
+        String cell(int col) => row.length <= col ? '' : (row[col]?.value?.toString().trim() ?? '');
+        final name = cell(0), symbol = cell(1).toUpperCase();
+        final rawLbank = cell(2), rawTv = cell(3), rawFaraz = cell(4);
+        if (i == 0 && (name.contains('نام') || name.toLowerCase().contains('company') || symbol.contains('نماد') || symbol.toLowerCase().contains('symbol'))) continue;
+        final lbank = _optionalUrl(rawLbank), tv = _optionalUrl(rawTv), faraz = _optionalUrl(rawFaraz);
+        if (name.isEmpty || symbol.isEmpty ||
+            (rawLbank.isNotEmpty && lbank == null) ||
+            (rawTv.isNotEmpty && tv == null) ||
+            (rawFaraz.isNotEmpty && faraz == null)) { invalid++; continue; }
+        final current = mergedBySymbol[symbol] ?? existingBySymbol[symbol];
+        if (current == null) {
+          final item = SavedLink(id: 'import_${DateTime.now().microsecondsSinceEpoch}_$i', name: name, symbol: symbol, lbankUrl: lbank ?? '', tradingView: tv ?? '', faraz: faraz ?? '');
+          mergedBySymbol[symbol] = item;
+          additions.add(item);
         } else {
-          duplicates++;
+          mergedBySymbol[symbol] = current.copyWith(
+            name: name,
+            lbankUrl: lbank == null ? current.lbankUrl : lbank,
+            tradingView: tv == null ? current.tradingView : tv,
+            faraz: faraz == null ? current.faraz : faraz,
+          );
+          updatedCount++;
         }
       }
-      if (added.isNotEmpty) {
-        setState(() => links.addAll(added));
+      if (additions.isNotEmpty || mergedBySymbol.isNotEmpty) {
+        setState(() {
+          links.addAll(additions);
+          for (final entry in mergedBySymbol.entries) {
+            final index = links.indexWhere((item) => item.symbol.toUpperCase() == entry.key);
+            if (index >= 0) links[index] = entry.value;
+          }
+        });
         await _save();
       }
-      _say(
-        '${added.length} لینک اضافه شد؛ '
-        '$duplicates تکراری و $invalid ردیف نامعتبر نادیده گرفته شد.',
-      );
-    } catch (error) {
-      _say('خطا در خواندن فایل اکسل: $error');
-    }
+      _say('${additions.length} شرکت جدید اضافه شد؛ $updatedCount شرکت به‌روزرسانی و $invalid ردیف نامعتبر رد شد.');
+    } catch (error) { _say('خطا در خواندن فایل اکسل: $error'); }
   }
 
   Future<void> _export() async {
@@ -562,30 +523,25 @@ class _HomePageState extends State<HomePage> {
 
       // The first row defines the meaning and order of the exported columns.
       sheet.appendRow([
-        xls.TextCellValue('نام'),
+        xls.TextCellValue('نام شرکت'),
+        xls.TextCellValue('نماد'),
+        xls.TextCellValue('لینک LBank'),
         xls.TextCellValue('لینک TradingView'),
         xls.TextCellValue('لینک Faraz'),
-        xls.TextCellValue('لینک Information'),
       ]);
 
       var exportedRows = 0;
       for (final item in links) {
-        final hasData = item.name.trim().isNotEmpty ||
-            item.tradingView.trim().isNotEmpty ||
-            item.faraz.trim().isNotEmpty ||
-            item.information.trim().isNotEmpty;
+        final hasData = item.name.trim().isNotEmpty || item.symbol.trim().isNotEmpty || item.lbankUrl.trim().isNotEmpty || item.tradingView.trim().isNotEmpty || item.faraz.trim().isNotEmpty;
         if (!hasData) continue;
 
         // A null cell is intentionally left blank in the generated workbook.
         sheet.appendRow([
           item.name.trim().isEmpty ? null : xls.TextCellValue(item.name),
-          item.tradingView.trim().isEmpty
-              ? null
-              : xls.TextCellValue(item.tradingView),
+          item.symbol.trim().isEmpty ? null : xls.TextCellValue(item.symbol),
+          item.lbankUrl.trim().isEmpty ? null : xls.TextCellValue(item.lbankUrl),
+          item.tradingView.trim().isEmpty ? null : xls.TextCellValue(item.tradingView),
           item.faraz.trim().isEmpty ? null : xls.TextCellValue(item.faraz),
-          item.information.trim().isEmpty
-              ? null
-              : xls.TextCellValue(item.information),
         ]);
         exportedRows++;
       }
@@ -625,6 +581,10 @@ class _HomePageState extends State<HomePage> {
     } catch (error) {
       _say('پاک‌کردن کش ناموفق بود: $error');
     }
+  }
+
+  void _openAdvancedSearch() {
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AdvancedSearchPage(links: List.unmodifiable(links), onOpen: _chooseBrowser)));
   }
 
   void _settings() {
@@ -746,10 +706,10 @@ class _HomePageState extends State<HomePage> {
           onPressed: () => _chooseBrowser(item.faraz, 'Faraz'),
         ),
         _brandButton(
-          tooltip: 'بازکردن Information',
-          label: 'I',
+          tooltip: 'بازکردن LBank',
+          label: 'L',
           labelColor: const Color(0xFF8E44AD),
-          onPressed: () => _chooseBrowser(item.information, 'Information'),
+          onPressed: () => _chooseBrowser(item.lbankUrl, 'LBank'),
         ),
         PopupMenuButton<String>(
           tooltip: 'گزینه‌ها',
@@ -770,11 +730,9 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text(
-        'LinkHub',
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
+      title: const Text('LinkHub', style: TextStyle(fontWeight: FontWeight.bold)),
       actions: [
+        IconButton(tooltip: 'جستجوی پیشرفته', onPressed: _openAdvancedSearch, icon: const Icon(Icons.manage_search)),
         IconButton(
           tooltip: 'تنظیمات',
           onPressed: _settings,
@@ -898,14 +856,14 @@ class SettingsPage extends StatelessWidget {
         _SettingTile(
           icon: Icons.file_upload_outlined,
           title: 'واردکردن از فایل Excel',
-          subtitle: 'نام | TradingView | Faraz | Information',
+          subtitle: 'نام شرکت | نماد | لینک LBank | لینک TradingView | لینک Faraz',
           onTap: onImport,
         ),
         const SizedBox(height: 8),
         _SettingTile(
           icon: Icons.file_download_outlined,
           title: 'خروجی گرفتن در فایل Excel',
-          subtitle: 'نام | TradingView | Faraz | Information؛ اطلاعات ورود صادر نمی‌شود',
+          subtitle: 'نام شرکت | نماد | لینک LBank | لینک TradingView | لینک Faraz؛ اطلاعات ورود صادر نمی‌شود',
           onTap: onExport,
         ),
         const SizedBox(height: 24),
