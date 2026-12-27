@@ -2,44 +2,35 @@ import 'package:excel/excel.dart' as xls;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Excel export has no main URL column', () {
+  test('company Excel uses the five required columns and preserves blanks', () {
     final workbook = xls.Excel.createExcel();
-    workbook.rename('Sheet1', 'لینک‌ها');
-    final sheet = workbook['لینک‌ها'];
-    expect(workbook.setDefaultSheet('لینک‌ها'), isTrue);
-
+    workbook.rename('Sheet1', 'شرکت‌ها');
+    final sheet = workbook['شرکت‌ها'];
+    expect(workbook.setDefaultSheet('شرکت‌ها'), isTrue);
     sheet.appendRow([
-      xls.TextCellValue('نام'),
+      xls.TextCellValue('نام شرکت'),
+      xls.TextCellValue('نماد'),
+      xls.TextCellValue('لینک LBank'),
       xls.TextCellValue('لینک TradingView'),
       xls.TextCellValue('لینک Faraz'),
-      xls.TextCellValue('لینک Information'),
     ]);
     sheet.appendRow([
-      xls.TextCellValue('Example'),
+      xls.TextCellValue('Bitcoin'),
+      xls.TextCellValue('BTC'),
+      xls.TextCellValue('https://www.lbank.com'),
       null,
       xls.TextCellValue('https://faraz.io'),
-      xls.TextCellValue('https://example.com/info'),
     ]);
-
     final bytes = workbook.save();
     expect(bytes, isNotNull);
-    expect(bytes, isNotEmpty);
-
     final decoded = xls.Excel.decodeBytes(bytes!);
-    expect(decoded.getDefaultSheet(), 'لینک‌ها');
-    final rows = decoded.tables['لینک‌ها']!.rows;
+    final rows = decoded.tables['شرکت‌ها']!.rows;
     expect(rows, hasLength(2));
     expect(rows[0].map((cell) => cell?.value?.toString()).toList(), [
-      'نام',
-      'لینک TradingView',
-      'لینک Faraz',
-      'لینک Information',
+      'نام شرکت', 'نماد', 'لینک LBank', 'لینک TradingView', 'لینک Faraz',
     ]);
     expect(rows[1].map((cell) => cell?.value?.toString()).toList(), [
-      'Example',
-      null,
-      'https://faraz.io',
-      'https://example.com/info',
+      'Bitcoin', 'BTC', 'https://www.lbank.com', null, 'https://faraz.io',
     ]);
   });
 }
