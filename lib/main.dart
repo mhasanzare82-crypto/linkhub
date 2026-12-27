@@ -257,14 +257,14 @@ class _HomePageState extends State<HomePage> {
     final identity = linkIdentity(
       tradingView: result.link.tradingView,
       faraz: result.link.faraz,
-      information: result.link.information,
+      lbankUrl: result.link.lbankUrl,
     );
     final duplicate = links.any((item) =>
         item.id != id &&
         linkIdentity(
           tradingView: item.tradingView,
           faraz: item.faraz,
-          information: item.information,
+          lbankUrl: item.lbankUrl,
         ) == identity);
     if (duplicate) {
       _say('این مجموعه آدرس قبلاً ذخیره شده است.');
@@ -803,6 +803,83 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
+  );
+}
+
+class AdvancedSearchPage extends StatefulWidget {
+  const AdvancedSearchPage({super.key, required this.links, required this.onOpen});
+  final List<SavedLink> links;
+  final Future<void> Function(String url, String site) onOpen;
+
+  @override
+  State<AdvancedSearchPage> createState() => _AdvancedSearchPageState();
+}
+
+class _AdvancedSearchPageState extends State<AdvancedSearchPage> {
+  final query = TextEditingController();
+  String get _term => query.text.trim().toLowerCase();
+
+  List<SavedLink> get results {
+    final term = _term;
+    if (term.isEmpty) return widget.links;
+    return widget.links.where((item) {
+      final values = [item.name, item.symbol, item.lbankUrl, item.tradingView, item.faraz];
+      return values.any((value) => value.toLowerCase().contains(term));
+    }).toList();
+  }
+
+  @override
+  void dispose() { query.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('جستجوی پیشرفته')),
+    body: Column(children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: TextField(
+          controller: query,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'نام شرکت، نماد یا بخشی از لینک را جستجو کن',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              tooltip: 'پاک‌کردن جستجو',
+              onPressed: () { query.clear(); setState(() {}); },
+              icon: const Icon(Icons.clear),
+            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+      ),
+      Expanded(
+        child: results.isEmpty
+          ? const Center(child: Text('نتیجه‌ای پیدا نشد.'))
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+              itemCount: results.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final item = results[index];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text(item.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      if (item.symbol.isNotEmpty) Text(item.symbol, textDirection: TextDirection.ltr),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, runSpacing: 4, children: [
+                        if (item.lbankUrl.isNotEmpty) TextButton.icon(onPressed: () => widget.onOpen(item.lbankUrl, 'LBank'), icon: const Text('L'), label: const Text('LBank')),
+                        if (item.tradingView.isNotEmpty) TextButton.icon(onPressed: () => widget.onOpen(item.tradingView, 'TradingView'), icon: const Text('T'), label: const Text('TradingView')),
+                        if (item.faraz.isNotEmpty) TextButton.icon(onPressed: () => widget.onOpen(item.faraz, 'Faraz'), icon: const Text('F'), label: const Text('Faraz')),
+                      ]),
+                    ]),
+                  ),
+                );
+              },
+            ),
+      ),
+    ]),
   );
 }
 
